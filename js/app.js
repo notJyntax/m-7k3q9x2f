@@ -614,6 +614,7 @@ function renderNotif() {
   const el = h('section', { id: 'notif', class: 'notif', role: 'dialog', 'aria-label': 'Alerts' },
     h('div', { class: 'nt-h' }, h('b', { text: 'Alerts' }), h('span', { class: 'sub', text: unread ? `${unread} unread` : 'all read' }), h('span', { class: 'sp' }),
       unread || Object.values(newCounts()).some((n) => n > 0) || clUnread().length ? btn('Mark all read', () => { markAllRead(); redo(); }, 'small quiet') : null, btn('Close', () => { closeNotif(); renderChrome(); }, 'small quiet')),
+    h('div', { class: 'nt-push' }, icon(S.push === 'on' ? 'bell' : 'bellOff'), h('span', { text: S.push === 'on' ? 'Push on for this device' : 'Push off for this device' }), h('span', { class: 'sp' }), btn(S.push === 'on' ? 'Turn off' : S.push === 'off' ? 'Turn on' : 'Set up', () => { Promise.resolve(pushClick()).finally(() => setTimeout(() => { if (S.notifOpen) renderNotif(); }, 300)); }, 'small txt')),
     h('div', { class: 'nt-l' }, list), h('p', { class: 'nt-f', text: 'Shows the type only, never the content. Tap one to jump there and mark it read.' }));
   document.body.append(el);
 }
@@ -687,11 +688,9 @@ function renderChrome() {
     h('div', { class: 'brand' }, logoMark(), h('b', { text: 'Monitor' })),
     greetBlock(),
     h('div', { class: 'right' },
-      S.store && isPC() ? h('button', { type: 'button', class: 'btn ghost small ic bell', title: 'Alerts', 'aria-label': 'Alerts', 'aria-expanded': String(!!S.notifOpen), on: { click: toggleNotif } }, icon('inbox'), notifUnread() ? h('span', { class: 'cnt', text: notifUnread() > 99 ? '99+' : notifUnread() }) : null) : null,
-      S.store ? notifyBtn() : null,
+      S.store && isPC() ? h('button', { type: 'button', class: 'btn ghost small ic bell', title: S.push === 'on' ? 'Alerts' : 'Alerts · push is off on this device', 'aria-label': 'Alerts', 'aria-expanded': String(!!S.notifOpen), on: { click: toggleNotif } }, icon('bell'), S.push !== 'on' ? h('span', { class: 'pdot', 'aria-hidden': 'true' }) : null, notifUnread() ? h('span', { class: 'cnt', text: notifUnread() > 99 ? '99+' : notifUnread() }) : null) : null,
+      S.store && !isPC() ? notifyBtn() : null,
       S.store ? h('button', { type: 'button', class: 'btn ghost small ic srch-b', title: 'Search', 'aria-label': 'Search', on: { click: () => openSearch() } }, icon('search')) : null,
-      btn('↻', doRefresh, 'ghost small refresh no-phone' + (S.updateReady ? ' has-update' : ''), { title: S.updateReady ? 'Refresh · new version available' : 'Refresh', 'aria-label': 'Refresh' }),
-      btn('?', openHelp, 'ghost small no-phone', { title: 'Guide', 'aria-label': 'Guide' }),
       S.store ? h('button', { type: 'button', class: 'btn ghost small ic gear' + (S.tab === 'settings' ? ' on' : ''), title: 'Settings', 'aria-label': 'Settings', 'aria-pressed': String(S.tab === 'settings'), on: { click: () => go('settings') } }, icon('tSettings')) : null));
   // 메뉴: PC 는 왼쪽 세로 목록, 폰은 하단 탭바(앞 4개 + More). More 를 누르면 나머지 탭이 작은 메뉴로 뜬다.
   const tabBtn = ([id, label, n], i) => h('button', { type: 'button', class: 'tab t-' + id + (S.tab === id ? ' on' : '') + (i >= PHONE_TABS ? ' hid' : ''), on: { click: () => go(id) } }, icon(TAB_ICON[id] || 'more'), h('span', { class: 'tl', text: label }), n ? h('span', { class: 'cnt', text: n }) : null);
@@ -729,8 +728,8 @@ const reactOn = (role, statusTs) => { const r = reactDoc(role); return statusTs 
 function moodChip(d, { name, me, isNew, title, onClick, react }) {
   const info = MOOD_INFO.get(d.emoji), has = !!(d.emoji || d.text);
   return h('button', { type: 'button', class: `mchip ${me ? 'me' : 'they'} ${has ? info?.kind || 'act' : 'empty'}${isNew ? ' new' : ''}`, title, on: { click: onClick } },
-    h('span', { class: 'mav' }, h('span', { class: 'me-e', text: d.emoji || (me ? '＋' : '·') }), react ? h('span', { class: 'mreact', text: react, title: me ? '1 reacted' : '0 reacted' }) : null),
-    h('span', { class: 'mbody' }, h('span', { class: 'mk' }, name, has && d.ts ? h('span', { class: 'ago', text: ` · ${short(d.ts)}` }) : null), h('span', { class: 'mt', text: has ? d.text || info?.label || '' : me ? 'Set status' : 'Not set' })),
+    h('span', { class: 'mav' }, h('span', { class: 'me-e', text: d.emoji || (me ? '＋' : '·') }), react ? h('span', { class: 'mreact', text: react, title: me ? 'partner reacted' : 'me reacted' }) : null),
+    h('span', { class: 'mbody' }, h('span', { class: 'mk' }, h('span', { class: 'mn', text: name }), h('span', { class: 'who', text: me ? 'me' : 'partner' }), has && d.ts ? h('span', { class: 'ago', text: ` · ${short(d.ts)}` }) : null), h('span', { class: 'mt', text: has ? d.text || info?.label || '' : me ? 'Set status' : 'Not set' })),
     isNew ? h('span', { class: 'ndot', 'aria-label': '새 상태' }) : null);
 }
 function renderMood() {
@@ -749,8 +748,8 @@ function renderMood() {
     const g = $('#top .greet'); if (!g) return;
     g.querySelector('.mini-mood')?.remove();
     g.append(h('div', { class: 'mini-mood' },
-      moodChip(me, { name: '0', me: true, title: 'Set status 0', onClick: openMood, react: onMe }),
-      moodChip(they, { name: '1', me: false, isNew, title: 'Status 1', onClick: openTheirMood, react: reactOn(roleName(), they.ts) })));
+      moodChip(me, { name: '0', me: true, title: 'Set my status', onClick: openMood, react: onMe }),
+      moodChip(they, { name: '1', me: false, isNew, title: 'Partner status', onClick: openTheirMood, react: reactOn(roleName(), they.ts) })));
     return;
   }
   box.hidden = false;
@@ -763,8 +762,8 @@ function renderMood() {
     icon(folded ? 'chevD' : 'chevU'), h('span', { class: 'ml', text: 'Status' }), folded && ((moodHas(they) && (they.ts || 0) > Math.max(foldAt, seenAt('mood'))) || ((theirR.ts || 0) > Math.max(foldAt, seenAt('mood')) && onMe)) ? h('span', { class: 'ndot', 'aria-label': 'New' }) : null);
   if (folded) { box.replaceChildren(handle); return; }
   box.replaceChildren(handle,
-    moodChip(me, { name: '0', me: true, title: 'Set status 0', onClick: openMood, react: onMe }),
-    moodChip(they, { name: '1', me: false, isNew, title: 'Status 1', onClick: openTheirMood, react: reactOn(roleName(), they.ts) }));
+    moodChip(me, { name: '0', me: true, title: 'Set my status', onClick: openMood, react: onMe }),
+    moodChip(they, { name: '1', me: false, isNew, title: 'Partner status', onClick: openTheirMood, react: reactOn(roleName(), they.ts) }));
 }
 function openMood() {
   const cur = moodDoc(roleName()); let pick = cur.emoji || '';
@@ -774,7 +773,7 @@ function openMood() {
     h('div', { class: 'mlab', text: 'Activity' }), h('div', { class: 'mgrid' }, MOODS_ACTIVITY.map(opt)),
     h('div', { class: 'mlab', text: 'Mood' }), h('div', { class: 'mgrid' }, MOODS_FEELING.map(opt)),
     h('div', { class: 'msgrow' }, text, btn('×', () => { text.value = ''; text.focus(); }, 'small', { title: 'Clear message', 'aria-label': 'Clear message' })));
-  modal({ title: 'Status 0', body,
+  modal({ title: 'My status', body,
     actions: [{ label: 'Clear', cls: 'small danger', fn: () => saveMood('', '') }, { label: 'Cancel', cls: 'small' }, { label: 'Save', cls: 'primary', fn: () => saveMood(pick, text.value.trim()) }] });
 }
 function openTheirMood() {
@@ -786,7 +785,7 @@ function openTheirMood() {
   }) } }, e);
   const body = has ? h('div', { class: 'their' }, h('div', { class: 'big', text: t.emoji || '·' }), t.text ? h('p', { class: 'msgtext', text: t.text }) : null, h('p', { class: 'sub', text: `갱신 ${ago(t.ts)}` }),
     h('div', { class: 'reactrow' }, h('div', { class: 'mlab', text: 'React' }), h('div', { class: 'rgrid' }, REACTIONS.map(rbtn)))) : note('아직 상태를 정하지 않았어요.');
-  const close = modal({ title: 'Status 1', body, actions: [{ label: 'Close', cls: 'primary' }] });
+  const close = modal({ title: 'Partner status', body, actions: [{ label: 'Close', cls: 'primary' }] });
   schedule();
 }
 
@@ -1010,10 +1009,10 @@ function exportCsv() {
   for (const e of list) lines.push([e.date, e.endDate, e.time, e.endTime, e.kind, e.label, e.memo, e.by === me ? 0 : 1, e.state, e.tentative ? 'yes' : ''].map(cell).join(','));
   saveFile(bkName('csv'), 'text/csv', '﻿' + lines.join('\r\n') + '\r\n'); toast(`Saved ${list.length} rows`);
 }
-// 폰에서 상단바를 비우려고 옮긴 두 동작 (새로고침 · 안내). PC 에서는 상단바에 그대로 있어 이 카드는 숨는다
+// 상단바를 비우려고 옮긴 두 동작 (새로고침 · 안내)
 function appCard() {
   const c = card('App', h('div', { class: 'row' }, btn('Refresh', doRefresh, 'small txt' + (S.updateReady ? ' primary' : '')), btn('Guide', openHelp, 'small txt')));
-  c.classList.add('phone-only'); return c;
+  return c;
 }
 function backupCard() {
   const last = lsGet('svcmon.backup.at', 0), days = last ? Math.floor((Date.now() - last) / 864e5) : null;
@@ -1236,7 +1235,7 @@ function commitThread(c, view) {
   const list = commitReplies(c.id);
   const open = view === 'in' && (list.length > 0 || S.replyOpen?.has('cr-' + c.id));   // 받은 쪽: 답글이 있거나 ↩ 를 누르면 상자 맨 아래 입력칸
   if (!list.length && !open) return null;
-  return h('div', { class: 'c-box' }, list.length ? h('div', { class: 'sl-thread' }, list.map((r) => cmtRow({ time: hm(r.ts), by: `by ${r.by === me ? '0' : '1'}`, them: r.by !== me, text: r.text, edited: r.editedAt, like: likeBtn(r, { commitId: c.id }, me),
+  return h('div', { class: 'c-box' }, list.length ? h('div', { class: 'sl-thread' }, list.map((r) => cmtRow({ time: hm(r.ts), by: `by ${r.by === me ? 'me' : 'partner'}`, them: r.by !== me, text: r.text, edited: r.editedAt, like: likeBtn(r, { commitId: c.id }, me),
       onEdit: r.by === me ? () => editText({ title: 'Edit reply', text: r.text, max: 200, onSave: (t) => S.store.patch('commit_replies', r.id, { text: t, editedAt: Date.now() }) }) : null, onDel: r.by === me ? () => S.store.del('commit_replies', r.id) : null }))) : null,
     open ? h('div', { class: 'row c-new' }, box, btn('Reply', send, 'small dark txt')) : null);
 }
@@ -1255,7 +1254,7 @@ function commitItem(c, view) {   // 받은 것·보낸 것 같은 모양: 머리
 // 공유 로그의 리뷰 코멘트 한 줄(리스너가 쓰고 작성자가 읽는다): 답글 줄과 같은 모양(시각·작성자·내용, 오른쪽 고정 버튼 칸)
 function reviewRow(ln, r, role) {
   const mine = role === 'listener';
-  return h('div', { class: 'rv' }, cmtRow({ time: hm(r.ts), by: `by ${mine ? '0' : '1'}`, them: !mine, text: r.text, edited: r.editedAt, like: likeBtn({ ...r, by: 'listener' }, { lineId: ln.id }, role), extra: !mine ? keepBtn(r.text, r.id) : null,
+  return h('div', { class: 'rv' }, cmtRow({ time: hm(r.ts), by: `by ${mine ? 'me' : 'partner'}`, them: !mine, text: r.text, edited: r.editedAt, like: likeBtn({ ...r, by: 'listener' }, { lineId: ln.id }, role), extra: !mine ? keepBtn(r.text, r.id) : null,
     onEdit: mine ? () => editText({ title: 'Edit comment', text: r.text, max: 140, onSave: (t) => S.store.patch('reviews', r.id, { text: t, editedAt: Date.now() }) }) : null, onDel: mine ? () => S.store.del('reviews', r.id) : null }), reviewThread(ln, r));
 }
 function reviewThread(ln, r) {
@@ -1270,7 +1269,7 @@ function reviewThread(ln, r) {
   const form = open ? h('div', { class: 'row c-new rv-form' }, box, btn('Send', send, 'small dark txt'), btn('Cancel', close, 'small'))
     : h('div', { class: 'row reply-row end' }, btn('Reply', () => { S.replyOpen.add(key); renderView(); document.getElementById(key)?.focus(); }, 'small quiet'));
   return h('div', { class: 'rv-rep' },
-    list.length ? h('div', { class: 'sl-thread rv-thread' }, list.map((c) => cmtRow({ cls: fresh(c, c.by) ? 'fresh' : '', time: hm(c.ts), by: `by ${c.by === me ? '0' : '1'}`, them: c.by !== me, text: c.text, edited: c.editedAt, isNew: newTag(fresh(c, c.by)), extra: null, like: likeBtn(c, { lineId: ln.id }, me),
+    list.length ? h('div', { class: 'sl-thread rv-thread' }, list.map((c) => cmtRow({ cls: fresh(c, c.by) ? 'fresh' : '', time: hm(c.ts), by: `by ${c.by === me ? 'me' : 'partner'}`, them: c.by !== me, text: c.text, edited: c.editedAt, isNew: newTag(fresh(c, c.by)), extra: null, like: likeBtn(c, { lineId: ln.id }, me),
       onEdit: c.by === me ? () => editText({ title: 'Edit reply', text: c.text, max: 200, onSave: (t) => S.store.patch('review_replies', c.id, { text: t, editedAt: Date.now() }) }) : null, onDel: c.by === me ? () => S.store.del('review_replies', c.id) : null }))) : null,
     form);
 }
@@ -1450,7 +1449,7 @@ function calendarPhone() {
   const dname = (key) => `${DOW_EN[new Date(key + 'T12:00:00').getDay()]} ${fmtMD(key)}`;
   const row = (key, e) => h('button', { type: 'button', class: 'cp-ev', on: { click: () => openDayModal(key) } },
     h('span', { class: 'cp-ic', style: `color:${CATCOL[e.kind] || CATCOL.etc}` }, catIcon(e.kind in CATICON ? e.kind : 'etc')),
-    h('span', { class: 'cp-tx' }, h('b', { text: (e.time ? timeText(e) + ' ' : '') + e.label }), h('small', { text: `by ${e.by === me ? '0' : '1'}${e.endDate ? ` · ~${fmtMD(e.endDate)}` : ''}${e.memo ? ' · ' + e.memo : ''}` })),
+    h('span', { class: 'cp-tx' }, h('b', { text: (e.time ? timeText(e) + ' ' : '') + e.label }), h('small', { text: `by ${e.by === me ? 'me' : 'partner'}${e.endDate ? ` · ~${fmtMD(e.endDate)}` : ''}${e.memo ? ' · ' + e.memo : ''}` })),
     h('span', { class: 'cp-bg' }, e.state === 'removing' ? badge('Delete pending', 'warn') : e.state !== 'approved' ? badge('Pending', 'warn') : null, e.tentative ? badge('Tentative', 'tn') : null));
   const list = h('div', { class: 'cp-list' }, groups.map(([key, es]) => {
     const ci = clashInfo(es.filter((e) => e.state !== 'removing'));
@@ -1474,7 +1473,7 @@ function calendarCard() {
     // 날짜를 누르면 바로 그 날의 일정 추가 창이 열린다
     cells.push(h('button', { type: 'button', class: 'cd' + (key === today ? ' today' : ''), on: { click: (e) => markWhileModal(e.currentTarget, 'sel', () => openDayModal(key)) } },
       h('b', {}, String(d), warn ? h('span', { class: 'cd-warn', role: 'img', 'aria-label': 'Overlapping schedules', title: 'Overlapping schedules' }, icon('warn')) : null),
-      es.slice(0, 3).map((e) => h('span', { class: `ev u${e.by === roleName() ? 0 : 1}${e.tentative ? ' tent' : ''}${e.state === 'approved' ? '' : ' pend'}${e.state === 'removing' ? ' rem' : ''}${S.firmFx === e.id ? ' firmed' : ''}${e.time ? ' timed' : ''}`, title: (e.by === roleName() ? '0 (me)' : '1') + (e.tentative ? ' · Tentative' : ''), 'data-eid': e.id }, catIcon(e.kind in CATICON ? e.kind : 'etc'), e.time ? h('em', { text: timeChip(e) }) : null, h('i', { text: e.label }))),
+      es.slice(0, 3).map((e) => h('span', { class: `ev u${e.by === roleName() ? 0 : 1}${e.tentative ? ' tent' : ''}${e.state === 'approved' ? '' : ' pend'}${e.state === 'removing' ? ' rem' : ''}${S.firmFx === e.id ? ' firmed' : ''}${e.time ? ' timed' : ''}`, title: (e.by === roleName() ? 'me' : 'partner') + (e.tentative ? ' · Tentative' : ''), 'data-eid': e.id }, catIcon(e.kind in CATICON ? e.kind : 'etc'), e.time ? h('em', { text: timeChip(e) }) : null, h('i', { text: e.label }))),
       es.length > 3 ? h('span', { class: 'more', text: '+' + (es.length - 3) }) : null));
   }
   const move = (n) => () => { const t = new Date(c.y, c.m + n, 1); c.y = t.getFullYear(); c.m = t.getMonth(); renderView(); };
@@ -1517,7 +1516,7 @@ function openDayModal(key, opts = {}) {
     const w = when.get(), cand = { date: key, endDate: until.value && until.value > key ? until.value : null, kind, time: w.time, endTime: w.endTime };
     const hits = kind ? es.filter((e) => e.state !== 'removing' && clash(cand, e)) : [];
     hint.hidden = !hits.length;
-    if (hits.length) hint.replaceChildren(icon('warn'), h('span', { text: `Overlaps ${hits[0].label}${hits[0].time ? ' ' + timeText(hits[0]) : ''} (by ${hits[0].by === me ? '0' : '1'})${hits.length > 1 ? ` +${hits.length - 1}` : ''}` }));
+    if (hits.length) hint.replaceChildren(icon('warn'), h('span', { text: `Overlaps ${hits[0].label}${hits[0].time ? ' ' + timeText(hits[0]) : ''} (by ${hits[0].by === me ? 'me' : 'partner'})${hits.length > 1 ? ` +${hits.length - 1}` : ''}` }));
   };
   until.addEventListener('change', refreshHint);
   const when = whenControl('', '', refreshHint);
@@ -1534,7 +1533,7 @@ function openDayModal(key, opts = {}) {
       h('div', { class: 'er-head' }, h('span', { class: 'pr-k', style: `color:${CATCOL[e.kind] || CATCOL.etc}` }, catIcon(e.kind in CATICON ? e.kind : 'etc')), h('b', { text: e.label }),
         h('span', { class: 'pr-bg' }, stBadge(e), e.tentative ? badge('Tentative', 'tn') : null)),
       memo ? h('div', { class: 'er-memo', text: memo }) : null,
-      h('div', { class: 'er-meta', text: `${e.time ? timeText(e) + ' · ' : ''}by ${e.by === me ? '0' : '1'}${e.endDate ? ` · ~${fmtMD(e.endDate)}` : ''}` }),
+      h('div', { class: 'er-meta', text: `${e.time ? timeText(e) + ' · ' : ''}by ${e.by === me ? 'me' : 'partner'}${e.endDate ? ` · ~${fmtMD(e.endDate)}` : ''}` }),
       e.state === 'removing' && removeReason(e) ? h('div', { class: 'er-meta', text: 'Reason: ' + removeReason(e) }) : null,
       live || canDel ? h('div', { class: 'er-acts' },
         h('span', { class: 'er-main' },
@@ -1598,7 +1597,7 @@ function planChangesCard() {
   const needs = logs.filter((l) => l.status === 'pending' && l.by !== me), mine = logs.filter((l) => l.status === 'pending' && l.by === me);
   const done = logs.filter((l) => l.status !== 'pending').sort((a, b) => (b.decidedAt || 0) - (a.decidedAt || 0)).slice(0, 40);
   const adds = needs.filter((l) => l.action === 'add');   // 한꺼번에 승인은 새 일정만 (삭제 요청은 사유를 읽고 하나씩)
-  const who = (l) => `by ${l.by === me ? '0' : '1'}`;
+  const who = (l) => `by ${l.by === me ? 'me' : 'partner'}`;
   // 줄 앞의 둥근 상태 아이콘(승인 ✓ · 거절 ✕ · 취소 − · 대기 시계)과 일정 종류 아이콘(야근 달·회식 잔·출장 가방…)
   const kindOf = (l) => Object.entries(KINDS).find(([, v]) => v === l.label)?.[0] || 'etc';
   const stIc = (st) => h('span', { class: 'pc-ic ' + st }, icon(st === 'approved' ? 'check' : st === 'rejected' ? 'x' : st === 'cancelled' ? 'minus' : 'clock'));
@@ -1617,7 +1616,7 @@ function planChangesCard() {
     needs.map((l) => h('div', { class: 'prow need', 'data-lid': l.id }, stIc('pending'), h('span', { class: 'sp' }, title(l), h('span', { class: 'sub', text: ` · ${who(l)} · ${mdhm(l.ts)}${l.memo ? ' · ' + l.memo : ''}${l.reason ? ' · Reason: ' + l.reason : ''}` })),
       btn('Approve', act(async (ev) => { const b = ev?.currentTarget; await settleRow(b?.closest('.prow'), true, b); await decidePlan(l, true); if (l.action === 'add') toastUndo('Approved ' + planText(l), 'Undo', act(async () => { await undoDecision(l, true); renderView(); })); }), 'small'), btn('Reject', act(async (ev) => { await settleRow(ev?.currentTarget?.closest('.prow'), false); await decidePlan(l, false); if (l.action === 'add') toastUndo('Rejected ' + planText(l), 'Undo', act(async () => { await undoDecision(l, false); renderView(); })); }), 'small'))),
     mine.map((l) => h('div', { class: 'prow' }, stIc('pending'), h('span', { class: 'sp' }, title(l), h('span', { class: 'sub', text: ' · ' + mdhm(l.ts) + (l.reason ? ' · Reason: ' + l.reason : '') })), badge('pending', 'warn'))),
-    S.planHist ? done.map((l) => h('div', { class: 'prow' }, stIc(l.status), h('span', { class: 'sp' }, title(l), h('span', { class: 'sub', text: ` · ${who(l)} · ${l.decidedAt ? mdhm(l.decidedAt) : ''}${l.reason ? ' · Reason: ' + l.reason : ''}${l.status === 'cancelled' ? '' : ` · handled by ${l.decidedBy === me ? '0' : '1'}`}` })),
+    S.planHist ? done.map((l) => h('div', { class: 'prow' }, stIc(l.status), h('span', { class: 'sp' }, title(l), h('span', { class: 'sub', text: ` · ${who(l)} · ${l.decidedAt ? mdhm(l.decidedAt) : ''}${l.reason ? ' · Reason: ' + l.reason : ''}${l.status === 'cancelled' ? '' : ` · handled by ${l.decidedBy === me ? 'me' : 'partner'}`}` })),
       badge(l.action === 'edit' ? 'edited' : l.status === 'approved' ? 'approved' : l.status === 'rejected' ? 'rejected' : 'cancelled', l.status === 'approved' ? 'ok' : l.status === 'rejected' ? 'bad' : ''))) : null);
   return el;
 }
@@ -1635,7 +1634,7 @@ const AGICON = {
 const agIcon = (k) => { const t = document.createElement('template'); t.innerHTML = `<svg class="agi ${k}" viewBox="0 0 24 24" aria-hidden="true">${AGICON[k]}</svg>`; return t.content.firstChild; }; // 고정 문자열만 사용
 function agendaCard() {
   const me = roleName();
-  const who = (a) => `by ${a.by === me ? '0' : '1'}`;
+  const who = (a) => `by ${a.by === me ? 'me' : 'partner'}`;
   const open = agendas().filter((a) => a.status === 'open').sort((a, b) => a.ts - b.ts);
   const solved = agendas().filter((a) => a.status === 'resolved').sort((a, b) => (b.resolvedAt || 0) - (a.resolvedAt || 0));
   const redraw = () => renderView();
@@ -1656,7 +1655,7 @@ function agendaCard() {
     const send = act(async () => { if (await sendField(box, (t) => addAgComment(a, t))) { S.replyOpen?.delete('agc-' + a.id); renderView(); } });
     onEnter(box, send);
     return h('div', { class: 'c-box ag-thread' },
-      list.length ? h('div', { class: 'sl-thread' }, list.map((c) => cmtRow({ time: mdhm(c.ts), by: `by ${c.by === me ? '0' : '1'}`, them: c.by !== me, text: c.text, edited: c.editedAt, isNew: newTag(c.by !== me && c.ts > (S.planSince ?? Infinity)), like: likeBtn(c, { agendaId: a.id }, me),
+      list.length ? h('div', { class: 'sl-thread' }, list.map((c) => cmtRow({ time: mdhm(c.ts), by: `by ${c.by === me ? 'me' : 'partner'}`, them: c.by !== me, text: c.text, edited: c.editedAt, isNew: newTag(c.by !== me && c.ts > (S.planSince ?? Infinity)), like: likeBtn(c, { agendaId: a.id }, me),
         onEdit: c.by === me ? () => editText({ title: 'Edit comment', text: c.text, max: 200, onSave: (t) => S.store.patch('agenda_comments', c.id, { text: t, editedAt: Date.now() }) }) : null, onDel: c.by === me ? () => S.store.del('agenda_comments', c.id) : null })))
         : canAdd ? null : h('p', { class: 'empty', text: 'No comments yet' }),
       canAdd ? h('div', { class: 'row c-new' }, box, btn('Comment', send, 'small dark txt')) : null);
@@ -1811,16 +1810,18 @@ const pushOn = act(async () => {
 });
 const pushOff = act(async () => { lsSet('svcmon.push.want', false); await Push.disablePush(S.sb); toast('이 기기의 알림을 껐어요.'); await refreshPush(); });
 /** 상단바 알림 스위치: 켜짐/꺼짐은 바로 전환, 켤 수 없는 상태는 이유를 안내 */
+// 이 기기의 푸시 켜기/끄기 (폰: 상단 종 · PC: 알림창 맨 위 줄)
+function pushClick() {
+  const st = S.push;
+  if (st === 'on') return pushOff();
+  if (st === 'off') return pushOn();
+  if (st === 'local' || !S.cloud) return toast('체험·혼자 쓰는 모드에서는 알림이 없어요. 로그인하면 쓸 수 있어요.');
+  if (st === 'loading' || st == null) return toast('확인 중이에요. 잠시 후 다시 눌러 주세요.');
+  if (st === 'denied') return toast('알림이 차단돼 있어요. 기기 설정에서 허용해 주세요.');
+  return openInstall();
+}
 function notifyBtn() {
-  const st = S.push, on = st === 'on';
-  const click = () => {
-    if (st === 'on') return pushOff();
-    if (st === 'off') return pushOn();
-    if (st === 'local' || !S.cloud) return toast('체험·혼자 쓰는 모드에서는 알림이 없어요. 로그인하면 쓸 수 있어요.');
-    if (st === 'loading' || st == null) return toast('확인 중이에요. 잠시 후 다시 눌러 주세요.');
-    if (st === 'denied') return toast('알림이 차단돼 있어요. 기기 설정에서 허용해 주세요.');
-    return openInstall();
-  };
+  const st = S.push, on = st === 'on', click = pushClick;
   return h('button', { type: 'button', class: 'btn ghost small ic notify ' + (on ? 'is-on' : 'is-off'), title: on ? 'Notifications on (this device) · tap to turn off' : 'Notifications off (this device) · tap to turn on', 'aria-label': 'Notifications', 'aria-pressed': String(on), on: { click } }, icon(on ? 'bell' : 'bellOff'));
 }
 function openInstall() {
@@ -1979,7 +1980,7 @@ function sysThread(id, canAdd, opt = {}) {   // opt.inline: 글 아래 댓글 �
   const send = act(async () => { if (await sendField(box, (t) => S.store.set('post_comments', 'pc_' + uid(), { postId: id, by: me, text: t, ts: Date.now() }))) { S.replyOpen.delete('sc-' + id); renderView(); } });
   onEnter(box, send);
   // 댓글 한 줄 (답댓글이면 isReply: 한 단계만이라 더 답할 수 없다). 답글 쓰기는 줄 오른쪽의 ↩ 아이콘으로 입력칸을 연다.
-  const row = (c, isReply) => { const fr = c.by !== me && c.ts > (S.sysSince ?? Infinity), key = 'scr-' + c.id; return cmtRow({ cls: (c.ack ? 'ack' : '') + (fr ? ' fresh' : ''), time: hm(c.ts), by: `by ${c.by === me ? '0' : '1'}`, them: c.by !== me, text: c.ack ? 'ack: I hear you' : c.text, edited: c.editedAt, isNew: newTag(fr), like: c.ack ? null : likeBtn(c, { postId: id }, me),
+  const row = (c, isReply) => { const fr = c.by !== me && c.ts > (S.sysSince ?? Infinity), key = 'scr-' + c.id; return cmtRow({ cls: (c.ack ? 'ack' : '') + (fr ? ' fresh' : ''), time: hm(c.ts), by: `by ${c.by === me ? 'me' : 'partner'}`, them: c.by !== me, text: c.ack ? 'ack: I hear you' : c.text, edited: c.editedAt, isNew: newTag(fr), like: c.ack ? null : likeBtn(c, { postId: id }, me),
     extra: canAdd && !isReply && !c.ack ? btn('Reply', () => { S.replyOpen.add(key); renderView(); document.getElementById(key)?.focus(); }, 'small quiet') : null,
     onEdit: c.by === me && !c.ack ? () => editText({ title: 'Edit reply', text: c.text, max: 200, onSave: (t) => S.store.patch('post_comments', c.id, { text: t, editedAt: Date.now() }) }) : null, onDel: c.by === me ? () => S.store.del('post_comments', c.id) : null }); };
   const replyBox = (c) => {
@@ -2002,7 +2003,7 @@ function sysRow(p, kept) {
   const newPost = !mine && p.ts > since && unread, newReply = !newPost && unread && sysComments(p.id).some((c) => c.by !== me && c.ts > since);
   const newLike = !newPost && !newReply && unread && sysComments(p.id).some((c) => sysLikes(c.id).some((l) => l.by !== me && l.ts > since));
   const line = h('div', { 'data-pid': p.id, class: `sl sev-${sev}${newPost || newReply || newLike ? ' fresh' : ''}${open ? ' open' : ''}`, on: { click: () => { if (open) st.open.delete(p.id); else { if (st.mask || sysWide()) st.open.clear(); st.open.add(p.id); st.read.add(p.id); } renderView(); } } },
-    h('span', { class: 'sl-t', text: hm(p.ts) }), h('span', { class: 'sl-f', text: `user.${sev}` }), h('span', { class: 'sl-h' + (mine ? '' : ' them'), title: `by ${mine ? '0' : '1'}` }, faceOf(!mine, 18)),
+    h('span', { class: 'sl-t', text: hm(p.ts) }), h('span', { class: 'sl-f', text: `user.${sev}` }), h('span', { class: 'sl-h' + (mine ? '' : ' them'), title: `by ${mine ? 'me' : 'partner'}` }, faceOf(!mine, 18)),
     h('span', { class: 'sl-m' + ((!open || sysWide()) && st.mask ? ' mask' : ''), text: open && !sysWide() ? p.text : st.mask ? maskText(p.id) : title }),   // PC 는 내용이 오른쪽 칸에 뜨므로 목록 줄은 한 줄 제목만
 
     h('span', { class: 'sl-b' },
@@ -2014,7 +2015,7 @@ function sysRow(p, kept) {
 function sysDetail(p, kept) {
   const mine = p.by === roleName(), sev = sysSev(p);
   return [cardTitle('Entry'),
-    h('div', { class: 'sl-dmeta' }, h('span', { text: mdhm(p.ts) }), h('span', { text: `user.${sev}` }), h('span', { class: 'sl-dby' + (mine ? '' : ' them') }, faceOf(!mine, 20), `by ${mine ? '0' : '1'}`), p.editedAt ? h('span', { class: 'b-ed', text: '[edited]' }) : null),
+    h('div', { class: 'sl-dmeta' }, h('span', { text: mdhm(p.ts) }), h('span', { text: `user.${sev}` }), h('span', { class: 'sl-dby' + (mine ? '' : ' them') }, faceOf(!mine, 20), `by ${mine ? 'me' : 'partner'}`), p.editedAt ? h('span', { class: 'b-ed', text: '[edited]' }) : null),
     h('p', { class: 'sl-text sl-dtext', text: p.text }),
     sysBody(p, kept)];
 }
@@ -2090,7 +2091,7 @@ function winRow(p, st) {
   const line = h('div', { class: 'w-line', role: 'button', tabindex: '0', 'aria-expanded': String(open), on: { click: toggle, keydown: (e) => { if (e.key === 'Enter') toggle(); } } },
     open ? trophy() : faceOf(!mine, 28),   // 펼치면 왼쪽은 트로피, 글쓴이 프로필은 아래 줄에 작게
     h('div', { class: 'w-main' }, open ? h('p', { class: 'w-text full' }, h('mark', { class: 'w-hl', text: p.text })) : h('p', { class: 'w-text' + (st.mask ? ' mask' : ''), text: st.mask ? maskText(p.id) : p.text }),
-      h('span', { class: 'w-meta' }, open ? [faceOf(!mine, 18), `${mine ? '0' : '1'} · `] : null, winWhen(p.ts), open ? h('b', { class: 'w-star', text: ' · ★ win' }) : null, p.editedAt ? ' · edited' : '', nC ? ` · ${nC} comment${nC > 1 ? 's' : ''}` : '', newTag(fresh))),
+      h('span', { class: 'w-meta' }, open ? [faceOf(!mine, 18), `${mine ? 'me' : 'partner'} · `] : null, winWhen(p.ts), open ? h('b', { class: 'w-star', text: ' · ★ win' }) : null, p.editedAt ? ' · edited' : '', nC ? ` · ${nC} comment${nC > 1 ? 's' : ''}` : '', newTag(fresh))),
     h('span', { class: 'w-acts' }, clapBtn(p), open && mine ? h('span', { on: { click: (e) => e.stopPropagation() } }, moreMenu([
       { label: 'Edit', icon: 'edit', fn: () => editText({ title: 'Edit win', text: p.text, max: 300, onSave: (t) => S.store.patch('posts', p.id, { text: t, editedAt: Date.now() }) }) },
       { label: 'Delete', icon: 'trash', danger: true, fn: () => modal({ title: '이 자랑을 삭제할까요?', body: note('댓글과 박수도 함께 사라져요.'), actions: [{ label: 'Cancel', cls: 'small' }, { label: 'Delete', cls: 'primary', fn: act(async () => { st.winOpen = null; await S.store.del('posts', p.id); }) }] }) }])) : null));

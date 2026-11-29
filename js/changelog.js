@@ -2,6 +2,14 @@
 // items: [종류, 내용] — 종류는 new(새 기능) · change(바뀐 것) · fix(고친 것). 내용은 명사형으로 짧게, 요점만.
 export const CL_TAGS = ['new', 'change', 'fix'];
 export const CHANGELOG = [
+  { id: '2026-11-27-c', date: '11/27', title: '이름 · 상단 아이콘 · 글자', items: [
+    ['change', '0 · 1 옆에 me · partner 표시, "by 1" 은 "by partner" 로'],
+    ['change', '상단 아이콘을 알림·검색·설정 3개로 (PC도)'],
+    ['change', '새로고침·안내 버튼은 Settings 의 App 카드로'],
+    ['change', 'PC 알림창 맨 위에 이 기기 푸시 켜기·끄기 줄'],
+    ['change', '푸시가 꺼져 있으면 종에 사선 대신 빈 점'],
+    ['change', '작은 연회색 글자를 12px 에서 13px 로 (PC)'],
+  ] },
   { id: '2026-11-27-b', date: '11/27', title: '화면 정리 (PC · 폰)', items: [
     ['change', 'Dashboard: 상태가 맨 위, 식물은 오른쪽 열에 고정 (PC)'],
     ['change', '식물 카드의 터미널 창 테두리를 없애 카드 한 겹으로'],

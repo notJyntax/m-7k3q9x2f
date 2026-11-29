@@ -21,7 +21,7 @@ export function avatar(role, num, size = 22) {
     svg.append(r);
   }));
   const wrap = document.createElement('span');
-  wrap.className = 'av u' + num; wrap.style.setProperty('--av', size + 'px'); wrap.title = num === '0' ? '0 (me)' : '1';
+  wrap.className = 'av u' + num; wrap.style.setProperty('--av', size + 'px'); wrap.title = num === '0' ? 'me' : 'partner';
   wrap.append(svg);
   return wrap;
 }

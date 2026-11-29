@@ -41,7 +41,7 @@ export function createGarden({ onCare, icon }) {
   const stat = (k) => { cells[k] = h('div', { class: 'pl-cells' }); vals[k] = h('em', { text: '0%' }); return h('div', { class: 'pl-stat' }, h('span', { class: 'pl-k' }, ic(NAME_IC[k]), NAME[k]), cells[k], vals[k]); };
   const meta = h('div', { class: 'pl-meta' }), today = h('div', { class: 'pl-today' }), log = h('div', { class: 'pl-log' }), hint = h('div', { class: 'pl-hint', text: HINT0 });
   const ops = Object.keys(HINTS).map((t, i) => h('button', { type: 'button', class: 'op', 'aria-pressed': 'false', 'data-tool': t, on: { click: () => pick(t) } }, h('kbd', { text: String(i + 1) }), t));
-  const who = [0, 1].map((u) => h('span', { class: 'pl-who u' + u }, h('i'), String(u)));
+  const who = [0, 1].map((u) => h('span', { class: 'pl-who u' + u }, h('i'), u ? 'partner' : 'me'));
   // 접기: 이 기기에서만 기억 (접으면 제목 줄에 단계·나이만)
   const FOLD = 'svcmon.plant.fold';
   let folded = false; try { folded = localStorage.getItem(FOLD) === '1'; } catch { /* 없음 */ }
@@ -127,7 +127,7 @@ export function createGarden({ onCare, icon }) {
         h('span', { class: 'pl-nbar' }, ...Array.from({ length: SEG }, (_, i) => h('s', { class: i < fill ? 'on' : '' }))),
         h('span', { class: 'lf', text: next ? `${next - M.age}d left` : 'done' })));
     // 오늘: 사람마다 한 줄. 다 했으면 done, 아니면 남은 것(water·light·feed)을 배지로
-    const row = (u, done, left) => h('div', { class: 'pl-tr' }, h('span', { class: `k u${u}${done ? ' on' : ''}`, text: String(u) }),
+    const row = (u, done, left) => h('div', { class: 'pl-tr' }, h('span', { class: `k u${u}${done ? ' on' : ''}`, text: u ? 'partner' : 'me' }),
       done ? h('span', { class: 'badge ok', text: 'done' }) : [h('span', { class: 'nd', text: 'needs' }), ...left.map((k) => h('span', { class: 'badge warn', text: k }))]);
     today.replaceChildren(h('span', { class: 'lb' }, ic('calendar'), doneMe && doneThem ? 'today · all 100% → growing' : 'today' ),
       row(0, doneMe, KINDS.filter((k) => mine(k) < HALF)), row(1, doneThem, KINDS.filter((k) => M.theirs[k] < HALF)));
