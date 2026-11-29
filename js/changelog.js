@@ -2,6 +2,11 @@
 // items: [종류, 내용] — 종류는 new(새 기능) · change(바뀐 것) · fix(고친 것). 내용은 명사형으로 짧게, 요점만.
 export const CL_TAGS = ['new', 'change', 'fix'];
 export const CHANGELOG = [
+  { id: '2026-11-29-a', date: '11/29', title: '하루 두 번 안부 푸시', items: [
+    ['new', '아침 9시 "Good morning! 😊" 좋은 말 한 줄 푸시'],
+    ['new', '점심 12시 "Lunch time! 😋" 밥·산책 한 줄 푸시 (저녁은 없음)'],
+    ['new', 'Settings 의 Notifications 에서 아침·점심 따로 끄고 켜기'],
+  ] },
   { id: '2026-11-27-c', date: '11/27', title: '이름 · 상단 아이콘 · 글자', items: [
     ['change', '0 · 1 옆에 me · partner 표시, "by 1" 은 "by partner" 로'],
     ['change', '상단 아이콘을 알림·검색·설정 3개로 (PC도)'],

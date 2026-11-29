@@ -1353,3 +1353,6 @@ html[data-theme="ops-excel"] .pl-term { border-radius: 0; }
 @media (min-width: 760px) {
   .sub, small, .empty, .rp2-cap, .rp2-s, .pl-hint, .pl-log, .er-meta, .mbody .mt, .mlab, .pc-bar .sub, .nd { font-size: 13px; }
 }
+
+/* Settings: Daily notes 소제목 */
+.sub-l { margin: 14px 0 2px; padding-top: 12px; border-top: 1px solid var(--line); font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .07em; text-transform: uppercase; color: var(--sub); }

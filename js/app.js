@@ -1794,13 +1794,18 @@ const updateHistoryCard = () => {
 };
 // 떠 있는 고양이 켜기/끄기 (이 기기에만 저장)
 const catsCard = () => card('Cats', h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: catsOn(), on: { change: (e) => setCatsOn(e.target.checked) } }), h('span', {}, h('b', { text: 'Show cats' }), h('small', { text: '화면 맨 아래 줄을 오가는 고양이 두 마리' }))));
+// 하루 두 번 안부 푸시(아침 09:00 · 점심 12:00 KST) 켜기/끄기: 내 개인 설정(meta)에 저장하고, 서버가 보내기 전에 읽는다
+const dailyRows = (sw) => { const m = meta(); return [h('div', { class: 'sub-l', text: 'Daily notes' }),
+  sw('Morning note', m.dailyAm !== false, (v) => setMeta({ dailyAm: v }), '09:00 · every day'),
+  sw('Lunch note', m.dailyPm !== false, (v) => setMeta({ dailyPm: v }), '12:00 · every day')]; };
 function viewSettingsW() {
   const st = sd('status'), m = meta();
   const sw = (label, checked, fn, sub) => h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked, on: { change: act((e) => fn(e.target.checked)) } }), h('span', {}, h('b', { text: label }), sub ? h('small', { text: sub }) : null));
   return h('div', { class: 'grid' },
     card('Notifications',
       sw('Do not disturb', !!st.dnd, (v) => S.store.patch('shared', 'status', { kind: 'status', dnd: v, ts: Date.now() }), ''),
-      sw('Safety alert', m.alertOn !== false, (v) => setMeta({ alertOn: v }), '"죽고 싶다" 같은 표현이 입력되면 상대에게 안부 확인 신호만 가요(내용은 가지 않아요). 끄면 상대에게 아무것도 가지 않아요.')),
+      sw('Safety alert', m.alertOn !== false, (v) => setMeta({ alertOn: v }), '"죽고 싶다" 같은 표현이 입력되면 상대에게 안부 확인 신호만 가요(내용은 가지 않아요). 끄면 상대에게 아무것도 가지 않아요.'),
+      ...dailyRows(sw)),
     card('Engine', note('변환 엔진: 규칙 기반 (이 기기 안에서 처리돼요. 원문이 AI 같은 외부 서비스로 나가지 않아요)'), note('내가 "공유"한 줄은 원문과 함께 상대에게 가요. 공유하지 않은 원문은 나만 볼 수 있어요. 그 밖에 상대에게 가는 건 상태 색, 집계 숫자, 달력 표시예요.')),
     appCard(), themeCard(), modeCard(), catsCard(), backupCard());
 }
@@ -1938,7 +1943,8 @@ function viewPlan() {
 }
 
 function viewSettingsL() {
-  return h('div', { class: 'grid' }, appCard(), themeCard(), modeCard(), catsCard(), backupCard(), card('Privacy', note('이 화면에서는 작성자가 공유한 줄의 원문만 볼 수 있어요. 공유하지 않은 원문은 볼 수 없어요. 보이는 건 상태 색, 집계 숫자, 공유된 줄, 공유 달력이에요.'), note('매일 새벽 4시를 기준으로 어제의 공유 줄·리뷰·전달된 메시지가 정리돼요.')));
+  const sw = (label, checked, fn, sub) => h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked, on: { change: act((e) => fn(e.target.checked)) } }), h('span', {}, h('b', { text: label }), sub ? h('small', { text: sub }) : null));
+  return h('div', { class: 'grid' }, card('Notifications', ...dailyRows(sw).slice(1)), appCard(), themeCard(), modeCard(), catsCard(), backupCard(), card('Privacy', note('이 화면에서는 작성자가 공유한 줄의 원문만 볼 수 있어요. 공유하지 않은 원문은 볼 수 없어요. 보이는 건 상태 색, 집계 숫자, 공유된 줄, 공유 달력이에요.'), note('매일 새벽 4시를 기준으로 어제의 공유 줄·리뷰·전달된 메시지가 정리돼요.')));
 }
 
 // ───────── Syslog: 둘이 쓰는 게시판 ─────────
