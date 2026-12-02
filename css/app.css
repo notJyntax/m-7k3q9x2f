@@ -1381,19 +1381,25 @@ html[data-theme="ops-excel"] .pl-term { border-radius: 0; }
 .sub-l { margin: 14px 0 2px; padding-top: 12px; border-top: 1px solid var(--line); font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .07em; text-transform: uppercase; color: var(--sub); }
 
 /* ───────── 식물 한 그루씩 (2026-12): 꽃 → 새 식물 묻기 → 씨앗 → 새 그루, 그리고 폰 식물 칸 줄이기 ───────── */
-/* 새 식물 상자: 그림 칸 안, 그림 바로 아래(꽃을 가리지 않게). 도트 느낌의 두 겹 테두리 */
-.pl-ask { margin: 8px; padding: 10px 12px 12px; background: var(--panel); color: var(--text); font: 12px/1.45 var(--sans); box-shadow: 0 0 0 2px var(--text), 0 0 0 4px var(--panel), 0 0 0 6px var(--line2); position: relative; z-index: 2; }
+/* 새 식물 상자: 그림 칸 안, 그림 바로 아래(꽃을 가리지 않게). 잔잔하게(12/2 B안): 얇은 테두리 한 겹, 모서리만 한 칸씩 깎아 도트 느낌 */
+.pl-ask { --cut: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
+  position: relative; isolation: isolate; margin: 10px 10px 12px; padding: 12px 14px; background: var(--line); clip-path: var(--cut); color: var(--text); font: 12px/1.45 var(--sans); }
+.pl-ask::before { content: ''; position: absolute; inset: 1px; z-index: -1; background: var(--panel); clip-path: var(--cut); }
 .pl-ask[hidden], .pl-new[hidden] { display: none; }
-.pl-ask .at { font: 600 14px var(--sans); color: var(--hi); }
-.pl-ask .as { font-size: 11.5px; color: var(--mute); margin: 1px 0 6px; }
-.pl-ask .aw { display: flex; flex-wrap: wrap; gap: 2px 12px; font: 12px var(--mono); margin-bottom: 8px; }
-.pl-ask .aw .u0 { color: var(--accent); } .pl-ask .aw .u1 { color: var(--warn); } .pl-ask .aw .no { color: var(--mute); }
-.pl-ask .ab { display: flex; gap: 6px; }
-.pbtn { flex: 1 1 0; min-width: 0; height: 32px; border: 0; border-radius: 0; background: var(--panel2); color: var(--text); box-shadow: inset 0 0 0 2px var(--line2); font: 600 12px var(--mono); cursor: pointer; }
-.pbtn:hover { background: var(--line); }
-.pbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.pbtn.y { background: var(--ok); color: var(--bg); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25); }
-.pbtn.off { color: var(--mute); cursor: default; } .pbtn.off:hover { background: var(--panel2); }
+.pl-ask .at { font: 600 14px/1.35 var(--sans); color: var(--hi); }
+.pl-ask .as { font-size: 12px; color: var(--mute); margin-top: 2px; }
+.pl-ask .aw { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 12px; }
+.pl-ask .aw span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pl-ask .aw i { width: 7px; height: 7px; border: 1.5px solid currentColor; box-sizing: border-box; }
+.pl-ask .aw .on i { background: currentColor; }
+.pl-ask .aw .u0 { color: var(--accent); } .pl-ask .aw .u1 { color: var(--warn); }
+.pl-ask .ab { display: flex; gap: 6px; margin-top: 10px; }
+.px { height: 32px; padding: 0 12px; border: 1px solid var(--accent-line); border-radius: 0; background: var(--accent-bg); color: var(--accent); font: 600 12.5px var(--sans); cursor: pointer; }
+.px:hover { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
+.px:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.px.t { border-color: transparent; background: none; color: var(--sub); font-weight: 500; }
+.px.t:hover { color: var(--text); background: var(--panel2); }
+.px[disabled] { border-color: var(--line); background: none; color: var(--mute); cursor: default; }
 .pl.asking .pl-scene { width: min(100%, 260px); aspect-ratio: auto; justify-self: center; }
 .pl.asking .pl-cv { height: auto; aspect-ratio: 4 / 3; }
 .pl.asking .pl-body { grid-template-columns: minmax(0, 1fr); justify-items: center; }
@@ -1408,10 +1414,10 @@ html[data-theme="ops-excel"] .pl-term { border-radius: 0; }
 .pl.fetching .pl-today, .pl.fetching .pl-cmd, .pl.fetching .pl-hint, .pl.bloomed .pl-today, .pl.bloomed .pl-cmd, .pl.bloomed .pl-hint { display: none; }
 /* Garden 선반: 화분을 누르면 그 꽃의 기록 */
 button.gd-pot { border: 0; background: none; color: inherit; padding: 4px 2px; border-radius: var(--r); cursor: pointer; font: inherit; }
-button.gd-pot:hover, button.gd-pot.on { background: var(--panel); }
+button.gd-pot:hover, button.gd-pot.on { background: color-mix(in srgb, var(--text) 7%, var(--panel2)); }   /* 밝은 테마에서 흰 바탕이면 흰 꽃잎이 사라져서, 선반보다 조금 진하게 */
 .gd-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 10px; padding: 10px 12px; border-radius: var(--r); background: var(--panel2); font-size: 13px; color: var(--sub); }
 .gd-info b { color: var(--hi); font-weight: 600; }
-html[data-theme="ops-excel"] .pbtn, html[data-theme="ops-excel"] .pl-new, html[data-theme="ops-excel"] .gd-info { border-radius: 2px; }
+html[data-theme="ops-excel"] .pl-new, html[data-theme="ops-excel"] .gd-info { border-radius: 2px; }
 /* 폰(카드가 좁을 때): 그림을 왼쪽 46%, 막대·나이를 오른쪽에 나란히 (수치 이름은 아이콘만), 오늘 할 일은 아래 한 줄씩.
    도구 줄은 프롬프트와 버튼 3개를 한 줄로, 안내 줄은 도구를 들었을 때만 */
 @container (max-width: 520px) {
@@ -1441,8 +1447,12 @@ html[data-theme="ops-excel"] .pbtn, html[data-theme="ops-excel"] .pl-new, html[d
 .more-menu .mi.two > span { display: flex; flex-direction: column; line-height: 1.3; }
 .more-menu .mi.two small { font-size: 12px; color: var(--mute); }
 html[data-theme="ops-excel"] .tn-note { border-radius: 2px; }
-@media (max-width: 759px) { .pbtn { height: 40px; } }   /* 폰: 엄지로 누르기 쉽게 */
+@media (max-width: 759px) { .px { height: 40px; } }   /* 폰: 엄지로 누르기 쉽게 */
 .pl-next .lb, .pl-next .lf { white-space: nowrap; }
 .pl-new { white-space: nowrap; font-size: 10.5px; }
 @container (max-width: 520px) { .pl:not(.asking) .pl-m1 { display: block; } .pl:not(.asking) .pl-m1 .ico { vertical-align: -2px; margin-right: 6px; } }
 .pl-next { grid-template-columns: auto minmax(0, 1fr) auto; } .pl-nbar { min-width: 0; }   /* 좁은 폰(320px)에서 씨앗 ETA 줄이 카드 밖으로 1~6px 밀리던 것 */
+/* 다 키운 화분(Garden)의 꽃 옆 작은 도트 별 */
+.gd-pot { position: relative; }
+.gd-star { --c: #f5c542; position: absolute; top: 2px; right: 8px; width: 9px; height: 9px; opacity: .85; background: linear-gradient(var(--c), var(--c)) center / 3px 9px no-repeat, linear-gradient(var(--c), var(--c)) center / 9px 3px no-repeat; }
+html[data-theme="ops-light"] .gd-star, html[data-theme="ops-excel"] .gd-star { --c: #d9a12b; }

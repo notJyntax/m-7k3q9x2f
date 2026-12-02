@@ -38,6 +38,8 @@ const lsNum = (k) => { try { return Number(localStorage.getItem(k)) || 0; } catc
 const lsPut = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /* 없음 */ } };
 // 꽃이 필 때 둘레에서만 깜박이는 도트 별 (꽃은 움직이지 않는다). [x, y, 색 키]
 const SPARKS = [[8, 7, 'warn'], [39, 5, 'w'], [6, 19, 'w'], [42, 16, 'warn'], [14, 3, 'ac'], [34, 22, 'warn']];
+// 꽃이 핀 동안(새 식물 Yes 를 기다리는 동안) 꽃 둘레에 계속 있는 작은 별 4개: 3초에 한 번쯤 천천히 밝아졌다 어두워진다 (움직임 줄이기면 멈춤). [x, y, 노랑 y / 흰 w, 밝기]
+const CALM = [[10, 8, 'y', 0.8], [37, 6, 'w', 0.6], [8, 20, 'w', 0.45], [40, 17, 'y', 0.7]];
 // 씨앗 봉투 (씨앗 가져오는 중)
 const PACK = ['..KKKKK..', '.KPPPPPK.', '.KPYYYPK.', '.KPYGYPK.', '.KPYYYPK.', '.KPPPPPK.', '.KPPPPPK.', '..KKKKK..'];
 const hm = (ts) => { const d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -120,6 +122,11 @@ export function createGarden({ onCare, onYes, onRefresh, icon }) {
     R(0, 35, W, 1, T.ln);
     if (st.rays > 0 && st.ptr) { const tx = PX * S + 2, ty = plantTop(); for (let i = 1; i < 9; i++) { const t = i / 9; cx.globalAlpha = 0.5 * st.rays; cx.fillStyle = T.warn; cx.fillRect(Math.round(st.ptr.x + (tx - st.ptr.x) * t + (i % 2 ? -3 : 3)), Math.round(st.ptr.y + (ty - st.ptr.y) * t), 2, 2); } cx.globalAlpha = 1; }
     plant();
+    if (st.cele <= 0 && M.stage >= 4 && !M.fetching) {
+      const still = reduceMotion(), dark = document.documentElement.dataset.theme === 'ops-dark';
+      CALM.forEach(([x, y, c, a], i) => { const k = still ? 1 : Math.floor((st.tick + i * 17) / 30) % 2 ? 0.55 : 1, col = c === 'y' ? (dark ? '#f5c542' : '#d9a12b') : (dark ? '#ffffff' : '#9aa4b2');
+        [[0, -1], [-1, 0], [0, 0], [1, 0], [0, 1]].forEach(([dx, dy]) => P(x + dx, y + dy, col, a * k)); });
+    }
     if (st.cele > 0) { const still = reduceMotion(); SPARKS.forEach(([x, y, c], i) => { if (!still && (st.tick + i * 5) % 14 >= 9) return; const col = c === 'w' ? '#ffffff' : c === 'ac' ? T.ac : T.warn; P(x, y - 2, col); P(x, y - 1, col); P(x - 2, y, col); P(x - 1, y, col); P(x, y, '#ffffff'); P(x + 1, y, col); P(x + 2, y, col); P(x, y + 1, col); P(x, y + 2, col); }); }
     st.drops.forEach((d) => { cx.fillStyle = d.c || '#8fd0ff'; cx.fillRect(Math.round(d.x), Math.round(d.y), 2, d.c ? 2 : 3); });
     cx.font = '500 10px "JetBrains Mono", ui-monospace, monospace'; cx.textBaseline = 'top';
@@ -177,13 +184,15 @@ export function createGarden({ onCare, onYes, onRefresh, icon }) {
     const me = !!M.yes?.me, them = !!M.yes?.them;
     if (chipOn) chip.replaceChildren('new seed?', them ? h('span', { class: 'y', text: ' · 1 yes' }) : '');
     if (!show) return;
-    const pb = (label, cls, fn, dis) => h('button', { type: 'button', class: 'pbtn' + (cls ? ' ' + cls : ''), disabled: !!dis, on: { click: fn } }, label);
+    const pb = (label, cls, fn, dis) => h('button', { type: 'button', class: 'px' + (cls ? ' ' + cls : ''), disabled: !!dis, on: { click: fn } }, label);
+    // 누가 Yes 했는지: 작은 네모(누르면 채워짐) + 이름 (0 me 파랑 / 1 partner 노랑)
+    const who = (u, name, on, extra) => h('span', { class: `u${u}${on ? ' on' : ''}` }, h('i'), name + (on ? ' · yes' : extra || ''));
     ask.replaceChildren(
       h('div', { class: 'at', text: '새로운 식물을 키울까요?' }),
       h('div', { class: 'as', text: me ? 'partner 가 Yes 하면 씨앗을 가져와요' : them ? 'partner 가 먼저 Yes 했어요' : '지금 꽃은 Garden 선반으로 옮겨져요' }),
-      h('div', { class: 'aw' }, h('span', { class: me ? 'u0' : 'no', text: me ? '0 me ✓ yes' : '0 me · –' }), h('span', { class: them ? 'u1' : me ? 'u1 wt' : 'no', text: them ? '1 partner ✓ yes' : me ? '1 partner · waiting…' : '1 partner · –' })),
-      M.canWrite ? h('div', { class: 'ab' }, me ? [pb('Waiting…', 'off', null, true), pb('Undo', '', () => onYes?.(M.n, false))]
-        : [pb('Yes', 'y', () => { lsPut(ASKHIDE, 0); onYes?.(M.n, true); }), pb('Not yet', '', () => { lsPut(ASKHIDE, M.n); paint(); })]) : null);
+      h('div', { class: 'aw' }, who(0, 'me', me), who(1, 'partner', them, me ? ' · waiting' : '')),
+      M.canWrite ? h('div', { class: 'ab' }, me ? [pb('Waiting…', '', null, true), pb('Undo', 't', () => onYes?.(M.n, false))]
+        : [pb('Yes', '', () => { lsPut(ASKHIDE, 0); onYes?.(M.n, true); }), pb('Not yet', 't', () => { lsPut(ASKHIDE, M.n); paint(); })]) : null);
   }
   chip.addEventListener('click', () => { lsPut(ASKHIDE, 0); paint(); });
   // 처음 보는 꽃이면 축하(별 3초 + 로그 세 줄), 처음 보는 새 씨앗이면 [ OK ] 한 줄. 기기마다 한 번

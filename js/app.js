@@ -1195,7 +1195,7 @@ function gardenCard() {
 function gardenShelf() {
   const M = plantModel(); if (!M.grown.length) return null;
   const open = M.grown.find((g) => g.n === S.gdOpen);
-  const pot = (i, top, sub, cls, n) => h(n ? 'button' : 'div', { class: 'gd-pot' + (cls ? ' ' + cls : '') + (n && n === S.gdOpen ? ' on' : ''), ...(n ? { type: 'button', 'aria-expanded': String(n === S.gdOpen), on: { click: () => { S.gdOpen = S.gdOpen === n ? null : n; renderView(); } } } : {}) }, potSvg(i, 4, cls === 'now'), h('b', { text: top }), h('span', { text: sub }));
+  const pot = (i, top, sub, cls, n) => h(n ? 'button' : 'div', { class: 'gd-pot' + (cls ? ' ' + cls : '') + (n && n === S.gdOpen ? ' on' : ''), ...(n ? { type: 'button', 'aria-expanded': String(n === S.gdOpen), on: { click: () => { S.gdOpen = S.gdOpen === n ? null : n; renderView(); } } } : {}) }, potSvg(i, 4, cls === 'now'), h('b', { text: top }), h('span', { text: sub }), n ? h('i', { class: 'gd-star', 'aria-hidden': 'true' }) : null);   // 다 키운 꽃 옆 작은 별
   const now = M.fetching ? 'seed…' : M.stage === 4 ? 'blooming' : `day ${M.age}`;
   return h('section', { class: 'card gd-card span-all' }, h('div', { class: 'row' }, cardTitle('Garden'), h('span', { class: 'sp' }), h('span', { class: 'cm-n', text: `${M.grown.length} grown` })),
     h('div', { class: 'gd-shelf' }, M.grown.map((g) => pot(g.n - 1, `daisy #${g.n}`, `${fmtMD(g.from)} ~ ${fmtMD(g.to)}`, '', g.n)), pot(M.grown.length, 'growing…', now, 'now')),
