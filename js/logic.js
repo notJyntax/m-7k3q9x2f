@@ -232,3 +232,61 @@ export function gloss(text) {
   return `${what} · 강도: ${LEVEL_GLOSS[level]}`;
 }
 export const fmtLine = (l, hmsStr) => `${hmsStr} ${l.level} ${l.service} [${l.code}] ${l.msg}`;
+
+// ── 함께 키우는 데이지: 한 그루씩 (2026-12 새 흐름) ──
+// 함께 다 채운 날(both)을 센다. 14일째에 꽃이 피고, 둘 다 "새 식물" Yes 를 누를 때까지 꽃은 그대로 있다.
+// 둘 다 Yes 하면 늦게 누른 시각에서 다음 새벽 4시(한국 시간, 최소 3시간 뒤)에 씨앗이 오고, 그날부터 새 그루의 날을 센다.
+// 저장은 각자 자기 식물 문서의 yes: { 그루번호: 누른 시각 } 뿐. 서버(DB 023 plant_gen)와 같은 규칙으로 계산한다.
+export const PLANT_BLOOM = 14;
+const DAY_MS = 864e5, H3 = 3 * 3600e3;
+export const plantStage = (age) => (age >= 14 ? 4 : age >= 9 ? 3 : age >= 5 ? 2 : age >= 2 ? 1 : 0);
+/** 씨앗 도착 시각: 다음 새벽 4시(KST = UTC 19:00). 그때까지 3시간이 안 남았으면 누른 뒤 3시간 */
+export function seedTime(c) {
+  const d = new Date(c); let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 19);
+  if (t <= c) t += DAY_MS;
+  return t - c < H3 ? c + H3 : t;
+}
+const yesOf = (m, n) => { const v = m && typeof m === 'object' ? Number(m[n]) : NaN; return Number.isFinite(v) && v > 0 ? v : null; };
+export function plantCycle({ meDone = [], themDone = [], meYes = {}, themYes = {}, now = Date.now(), dk = dayKey }) {
+  const a = new Set(Array.isArray(meDone) ? meDone : []), both = [...new Set((Array.isArray(themDone) ? themDone : []).filter((x) => a.has(x) && /^\d{4}-\d{2}-\d{2}$/.test(x)))].sort();
+  const grown = []; let n = 1, start = null, seedAt = null, consentAt = null;
+  for (;;) {
+    const inGen = both.filter((d) => !start || d >= start), bloom = inGen[PLANT_BLOOM - 1] || null;
+    const ym = yesOf(meYes, n), yt = yesOf(themYes, n);
+    if (!bloom || !ym || !yt || n > 500) break;
+    const c = Math.max(ym, yt), s = seedTime(c), next = dk(s);
+    grown.push({ n, from: inGen[0], to: dk(c), bloom, days: inGen.filter((d) => d < next).length });
+    start = next; seedAt = s; consentAt = c; n += 1;
+  }
+  const fetching = !!seedAt && now < seedAt;
+  const days = fetching ? [] : both.filter((d) => !start || d >= start), age = days.length, stage = plantStage(age);
+  const ref = days.length ? days[days.length - 1] : start;
+  const wilting = !fetching && stage < 4 && !!ref && ref < dk(now - 2 * DAY_MS);
+  return { n, start, age, stage, both, grown, fetching, seedAt, consentAt, wilting, bloomed: stage === 4,
+    yes: { me: stage === 4 ? yesOf(meYes, n) : null, them: stage === 4 ? yesOf(themYes, n) : null } };
+}
+
+// ── 미정(Tentative) 일정: 3일 전 아침 9시(KST)에 만든 사람에게 묻는다. Later 로 미루면 remindAt ──
+const ymd = (k) => k.split('-').map(Number);
+/** 그 날짜 아침 9시(KST) = UTC 0시 */
+export const kst9 = (key, plusDays = 0) => { const [y, m, d] = ymd(key); return Date.UTC(y, m - 1, d + plusDays, 0); };
+export const tentDefault = (e) => kst9(e.date, -3);
+export const tentStart = (e) => { const [y, m, d] = ymd(e.date); if (e.time && /^\d{2}:\d{2}/.test(e.time)) return Date.UTC(y, m - 1, d, +e.time.slice(0, 2) - 9, +e.time.slice(3, 5)); return Date.UTC(y, m - 1, d, -9 + 4); };   // 종일 일정은 그날 새벽 4시(하루 경계)
+const tentOpen = (e, now) => !!e && e.tentative === true && (e.state === 'approved' || e.state === 'pending') && (e.endDate || e.date) >= dayKey(now);
+/** 지금 안내 칸을 보여 줄지 (만든 사람 화면에서만 쓴다) */
+export function tentNoticeDue(e, now = Date.now()) {
+  if (!tentOpen(e, now)) return false;
+  const r = Number(e.remindAt) || 0;
+  if (r) return now >= r;
+  const d = tentDefault(e);
+  return now >= d && (Number(e.ts) || 0) < d;
+}
+/** Later 의 세 가지: 내일 9시 · 2일 뒤 9시 · 일정 3시간 전(종일이면 그날 9시). 이미 지났거나 일정 뒤면 null */
+export function tentSnoozes(e, now = Date.now()) {
+  const base = Math.floor((now + 9 * 3600e3) / DAY_MS) * DAY_MS, start = tentStart(e);
+  const ok = (t) => (t > now && t < start ? t : null);
+  const before = e.time ? start - H3 : kst9(e.date);
+  return { tomorrow: ok(base + DAY_MS), in2: ok(base + 2 * DAY_MS), before: e.time ? ok(before) : (before > now ? before : null) };
+}
+/** 며칠 남았는지 (오늘 = 0) */
+export const daysUntil = (key, now = Date.now()) => Math.round((kst9(key) - kst9(dayKey(now))) / DAY_MS);

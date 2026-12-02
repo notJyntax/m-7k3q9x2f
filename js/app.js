@@ -1,4 +1,4 @@
-import { h, $, uid, pad, clamp, sum, dayKey, weekKey, monthKey, weekdayOf, hm, hms, mdhm, withTimeout, lsGet, lsSet } from './util.js';
+import { h, $, uid, pad, clamp, sum, dayKey, weekKey, monthKey, weekdayOf, hm, hms, mdhm, withTimeout, lsGet, lsSet, DOW } from './util.js';
 import { createStore } from './store.js';
 import * as L from './logic.js';
 import { CONFIG } from './config.js';
@@ -163,13 +163,14 @@ const tglBtn = (name, title, on, fn) => h('button', { type: 'button', class: 'bt
 // ⋯ 메뉴: 글·댓글·답글·아젠다·commit·로그의 Edit / Delete 는 이 버튼 하나 안에 둔다 (줄이 번잡하지 않게, 위치는 항상 같은 칸).
 // items: [{ label, icon, fn, danger }]. 바깥을 누르거나 Esc, 스크롤, 화면을 다시 그리면 닫힌다.
 const closeMenu = () => { document.getElementById('more-menu')?.remove(); };
-function moreMenu(items) {
-  const b = btn('More', () => {}, 'small quiet more');
+function moreMenu(items) { return menuFor(btn('More', () => {}, 'small quiet more'), items); }
+// 아무 버튼에나 같은 모양의 메뉴를 붙인다. items: [{ label, icon, fn, danger, sub }] (sub: 둘째 줄 작은 설명)
+function menuFor(b, items) {
   b.setAttribute('aria-haspopup', 'menu');
   b.addEventListener('click', (e) => {
     e.stopPropagation();
     const was = document.getElementById('more-menu'), same = was && was._owner === b; closeMenu(); if (same) return;
-    const m = h('div', { id: 'more-menu', class: 'more-menu', role: 'menu' }, items.map((it) => h('button', { type: 'button', role: 'menuitem', class: 'mi' + (it.danger ? ' danger' : ''), on: { click: (ev) => { ev.stopPropagation(); closeMenu(); it.fn(); } } }, icon(it.icon), h('span', { text: it.label }))));
+    const m = h('div', { id: 'more-menu', class: 'more-menu', role: 'menu' }, items.map((it) => h('button', { type: 'button', role: 'menuitem', class: 'mi' + (it.danger ? ' danger' : '') + (it.sub ? ' two' : ''), on: { click: (ev) => { ev.stopPropagation(); closeMenu(); it.fn(); } } }, icon(it.icon), it.sub ? h('span', {}, h('span', { text: it.label }), h('small', { text: it.sub })) : h('span', { text: it.label }))));
     m._owner = b; document.body.append(m);
     const r = b.getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth;
     m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.right - mw)) + 'px';
@@ -823,6 +824,7 @@ function renderView() {
     const banners = [];
     if (S.updateReady) banners.push(h('div', { class: 'banner warn upd' }, h('span', { text: '앱이 업데이트됐어요. 새로고침해 주세요.' }), btn('Refresh', doRefresh, 'small primary')));   // 열려 있던 앱에 새 버전을 알린다
     if (isWriter() && S.tab !== 'inbox' && pendingCheckin()) banners.push(h('div', { class: 'banner warn' }, h('span', { text: '상대가 무슨 일 있는지 물어봤어요.' }), btn('Reply', () => openCheckinReply(pendingCheckin()), 'small primary')));
+    if (S.canWrite) banners.push(...tentNotices());
     if (!S.canWrite) banners.push(h('div', { class: 'banner warn', text: '읽기 전용이에요. 쓰려면 소유자가 "편집 가능(Contributor)"으로 초대해야 해요.' }));
     if (clUnread().length) banners.push(h('div', { class: 'banner' }, h('span', { text: `What's new · ${clUnread().length}\u00a0update${clUnread().length === 1 ? '' : 's'}` }), h('span', { class: 'row' }, btn('See', seeUpdates, 'small'), btn('Confirm all', () => clConfirm(CHANGELOG.map((e) => e.id)), 'small'))));
     if (S.sandbox) banners.push(h('div', { class: 'sbchip', title: '이 기기에만 저장되고 상대에게 전달되지 않아요' }, h('span', { text: 'Sandbox · saved on this device only' }), btn('Exit', () => boot(), 'small quiet')));
@@ -1157,40 +1159,48 @@ function statusBlock(m, sub, extra) {
 // 각자 자기 문서만 쓴다: shared/plant_역할 = { day, care: {water, light, feed} (오늘 내 몫 0~5칸), done: [내가 세 가지를 다 채운 날], log: [{ts, k, n}] }
 // 식물의 나이 = 두 사람 done 에 모두 있는 날 수 → 2·5·9일에 한 단계, 14일에 꽃. 함께 다 채운 마지막 날이 그제보다 전이면 시든다(다시 함께 채우면 회복).
 // 성장·시듦 알림은 서버(DB 019)가 보낸다: System · [Daisy] …
-const PLANT_CYCLE = 17;
 const PLANT_ZERO = { water: 0, light: 0, feed: 0 };
 const plantDoc = (role) => sd('plant_' + role);
 const plantCare = (d) => (d.day === dayKey() && d.care ? { ...PLANT_ZERO, ...d.care } : { ...PLANT_ZERO });
 function plantModel() {
   const me = plantDoc(roleName()), them = plantDoc(otherRole());
-  const a = new Set(Array.isArray(me.done) ? me.done : []), both = (Array.isArray(them.done) ? them.done : []).filter((x) => a.has(x)).sort();
-  // 한 그루 = 17일(14일에 꽃이 피고 3일 동안 꽃 상태로 있다가 Garden 선반으로 가고, 새 씨앗이 시작). 화분 수와 날짜는 both 에서 계산하므로 저장할 것이 없다
-  const total = both.length, cyc = Math.floor(total / PLANT_CYCLE), age = total % PLANT_CYCLE, stage = age >= 14 ? 4 : age >= 9 ? 3 : age >= 5 ? 2 : age >= 2 ? 1 : 0;
-  const wilting = total > 0 && both[both.length - 1] < dayKey(Date.now() - 2 * 864e5);
-  const grown = Array.from({ length: cyc }, (_, i) => ({ n: i + 1, from: both[i * PLANT_CYCLE], to: both[i * PLANT_CYCLE + PLANT_CYCLE - 1] }));
+  // 한 그루씩: 함께 다 채운 날 14일에 꽃 → 둘 다 Yes → 다음 새벽 4시 씨앗 → 새 그루 (계산은 logic.plantCycle, 서버 DB 023 plant_gen 과 같은 규칙)
+  const C = L.plantCycle({ meDone: me.done, themDone: them.done, meYes: me.yes, themYes: them.yes, now: Date.now(), dk: dayKey });
   const lg = (d, who) => (Array.isArray(d.log) ? d.log : []).map((l) => ({ ...l, who }));
-  return { stage, age, grown, wilting, mine: plantCare(me), theirs: plantCare(them), log: [...lg(me, 0), ...lg(them, 1)].sort((x, y) => y.ts - x.ts), canWrite: !!(S.store && S.canWrite) };
+  return { ...C, mine: plantCare(me), theirs: plantCare(them), log: [...lg(me, 0), ...lg(them, 1)].sort((x, y) => y.ts - x.ts), canWrite: !!(S.store && S.canWrite) };
 }
+// 내 문서 저장은 항상 있던 값(yes 등)을 지키며 덮어쓴다
+const plantSaveDoc = (patch) => S.store.set('shared', 'plant_' + roleName(), { ...plantDoc(roleName()), kind: 'plant', v: 2, ...patch });
 // 내 몫 저장: 손을 뗄 때 한 번 (오늘 칸에 더하고, 세 가지를 다 채우면 오늘을 done 에)
 function plantCareSave(k, n) {
   const d = plantDoc(roleName()), today = dayKey(), care = plantCare(d);
   care[k] = Math.min(5, care[k] + n);
   const done = new Set(Array.isArray(d.done) ? d.done : []); if (care.water >= 5 && care.light >= 5 && care.feed >= 5) done.add(today);
   const log = [{ ts: Date.now(), k, n }, ...(Array.isArray(d.log) ? d.log : [])].slice(0, 20);
-  return S.store.set('shared', 'plant_' + roleName(), { kind: 'plant', v: 1, day: today, care, done: [...done].sort().slice(-400), log }).catch((e) => { console.warn('plant', e); toast('저장하지 못했어요'); S.garden?.g.sent(k); });
+  return plantSaveDoc({ day: today, care, done: [...done].sort().slice(-400), log }).catch((e) => { console.warn('plant', e); toast('저장하지 못했어요'); S.garden?.g.sent(k); });
+}
+// 새 식물 Yes / Undo: 내 문서의 yes[그루번호] 에 누른 시각을 적거나 지운다 (둘 다 적히면 씨앗을 가져온다)
+function plantYes(n, on) {
+  const yes = { ...(plantDoc(roleName()).yes || {}) };
+  if (on) yes[n] = Date.now(); else delete yes[n];
+  return plantSaveDoc({ yes }).then(() => renderView()).catch((e) => { console.warn('plant yes', e); toast('저장하지 못했어요'); });
 }
 function gardenCard() {
   if (S.garden && S.garden.role !== S.role) { S.garden.g.destroy(); S.garden = null; }
-  if (!S.garden) S.garden = { g: createGarden({ onCare: plantCareSave, icon }), role: S.role };
+  if (!S.garden) S.garden = { g: createGarden({ onCare: plantCareSave, onYes: plantYes, onRefresh: () => renderView(), icon }), role: S.role };
   S.garden.g.update(plantModel());
   return h('section', { class: 'card pl-card span-all' }, S.garden.g.el);   // 리스너 Overview(2칸 배치)에서도 작성자와 같은 한 줄 전체 폭
 }
-// 다 키운 화분 선반 (한 그루를 다 키우면 생김): 화분마다 이름·키운 기간, 맨 끝은 지금 키우는 중
+// 다 키운 화분 선반 (Garden): 화분마다 이름·키운 기간, 맨 끝은 지금 키우는 중. 화분을 누르면 그 꽃의 기록이 아래에 펼쳐진다
 function gardenShelf() {
   const M = plantModel(); if (!M.grown.length) return null;
-  const pot = (i, top, sub, cls) => h('div', { class: 'gd-pot' + (cls ? ' ' + cls : '') }, potSvg(i, 4, cls === 'now'), h('b', { text: top }), h('span', { text: sub }));
+  const open = M.grown.find((g) => g.n === S.gdOpen);
+  const pot = (i, top, sub, cls, n) => h(n ? 'button' : 'div', { class: 'gd-pot' + (cls ? ' ' + cls : '') + (n && n === S.gdOpen ? ' on' : ''), ...(n ? { type: 'button', 'aria-expanded': String(n === S.gdOpen), on: { click: () => { S.gdOpen = S.gdOpen === n ? null : n; renderView(); } } } : {}) }, potSvg(i, 4, cls === 'now'), h('b', { text: top }), h('span', { text: sub }));
+  const now = M.fetching ? 'seed…' : M.stage === 4 ? 'blooming' : `day ${M.age}`;
   return h('section', { class: 'card gd-card span-all' }, h('div', { class: 'row' }, cardTitle('Garden'), h('span', { class: 'sp' }), h('span', { class: 'cm-n', text: `${M.grown.length} grown` })),
-    h('div', { class: 'gd-shelf' }, M.grown.map((g) => pot(g.n - 1, `daisy #${g.n}`, `${fmtMD(g.from)} ~ ${fmtMD(g.to)}`)), pot(M.grown.length, 'growing…', M.stage === 4 ? 'blooming' : `day ${M.age}`, 'now')));
+    h('div', { class: 'gd-shelf' }, M.grown.map((g) => pot(g.n - 1, `daisy #${g.n}`, `${fmtMD(g.from)} ~ ${fmtMD(g.to)}`, '', g.n)), pot(M.grown.length, 'growing…', now, 'now')),
+    open ? h('div', { class: 'gd-info' }, h('b', { text: `daisy #${open.n}` }),
+      h('span', { text: `${fmtMD(open.from)} ~ ${fmtMD(open.to)}` }), h('span', { text: `bloom ${fmtMD(open.bloom)}` }), h('span', { text: `${open.days} days together` })) : null);
 }
 function viewDash() {
   const m = metrics(), logs = todayLogs(), last = logs.length ? Math.max(...logs.map((l) => l.ts)) : 0;
@@ -1541,7 +1551,7 @@ function openDayModal(key, opts = {}) {
           e.tentative && live && (e.state === 'approved' || e.by === me) ? btn('Mark firm', act(async (ev) => {
             const row = ev?.currentTarget?.closest('.prow');
             if (row && !reduceFx()) { row.classList.add('okflash'); row.querySelector('.badge.tn')?.animate?.([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.6)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' }); await sleep(200); }
-            await S.store.patch('events', e.id, { tentative: false }); S.firmFx = e.id; setTimeout(() => { if (S.firmFx === e.id) S.firmFx = null; }, 900);
+            await S.store.patch('events', e.id, { tentative: false, firmBy: me, firmAt: Date.now() }); S.firmFx = e.id; setTimeout(() => { if (S.firmFx === e.id) S.firmFx = null; }, 900);
             renderView(); close(); openDayModal(key, { quiet: true });
           }), 'small txt') : null),
         canDel ? btn(e.state === 'approved' ? 'Request delete' : 'Cancel', act(async (ev) => {
@@ -1553,6 +1563,25 @@ function openDayModal(key, opts = {}) {
   const body = h('div', { class: 'daymodal' }, list.length ? h('div', { class: 'dm-list' }, dayClash.n ? h('div', { class: 'dm-ovl', role: 'status' }, icon('warn'), h('span', { text: dayClash.text })) : null, list) : null, dmCat, form);
   close = modal({ title: `${dow} ${fmtMD(key)}`, body, actions: [], x: true });
   if (opts.quiet) $('#modal-root .overlay')?.classList.add('quiet');   // 같은 창을 다시 그릴 때는 또 팝업이 뜨지 않게
+}
+// 미정(Tentative) 일정 안내: 내가 만든 미정 일정이 3일 안으로 다가오면(아침 9시부터) 맨 위에. Mark firm = 편집 없이 바로 확정(상대에게 알림),
+// Later = 내일 9시 · 2일 뒤 9시 · 3시간 전(종일이면 그날 9시) 중 하나로 미룬다. 서버(DB 023)가 같은 때에 푸시도 보낸다
+function tentNotices() {
+  const me = roleName(), now = Date.now();
+  return rows('events').filter((e) => e.by === me && L.tentNoticeDue(e, now)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3).map((e) => {
+    const d = L.daysUntil(e.date, now), [y, m, dd] = e.date.split('-').map(Number), dow = DOW[new Date(y, m - 1, dd).getDay()];
+    const when = `${fmtMD(e.date)} (${dow})${e.time ? ' ' + timeText(e) : ''}`;
+    const sz = L.tentSnoozes(e, now), fmtAt = (t) => `${new Date(t).getMonth() + 1}/${new Date(t).getDate()} ${hm(t)}`;
+    const later = (t) => act(async () => { await S.store.patch('events', e.id, { remindAt: t }); toast(`Later · ${fmtAt(t)}`); renderView(); });
+    const items = [sz.tomorrow && { label: 'Tomorrow', sub: '내일 아침 9시에 다시', icon: 'clock', fn: later(sz.tomorrow) },
+      sz.in2 && { label: 'In 2 days', sub: '2일 뒤 아침 9시에 다시', icon: 'clock', fn: later(sz.in2) },
+      sz.before && { label: e.time ? '3h before' : 'That morning', sub: e.time ? `일정 3시간 전 (${fmtAt(sz.before)})` : '일정 날 아침 9시', icon: 'clock', fn: later(sz.before) }].filter(Boolean);
+    const firm = btn('Mark firm', act(async () => { await S.store.patch('events', e.id, { tentative: false, firmBy: me, firmAt: Date.now() }); toast('Marked firm'); renderView(); }), 'small k-ok');
+    return h('div', { class: 'tn-note', role: 'status' },
+      h('div', { class: 'tn-l1' }, catIcon(e.kind in CATICON ? e.kind : 'etc'), h('b', { text: `${when} ${e.label}` }), badge('Tentative', 'tn')),
+      h('div', { class: 'tn-l2', text: `${d <= 0 ? '오늘이에요' : d === 1 ? '내일이에요' : `${d}일 남았어요`} · 확정됐나요?` }),
+      h('div', { class: 'row tn-acts' }, firm, items.length ? menuFor(h('button', { type: 'button', class: 'btn small tn-later' }, 'Later', icon('chevD')), items) : null));
+  });
 }
 // Tentative 스위치 카드: 설정 화면의 스위치와 같은 모양 (아이콘 · 제목+설명 · 오른쪽 스위치)
 function tentRow(on, onChange) {
