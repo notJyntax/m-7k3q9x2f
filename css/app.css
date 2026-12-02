@@ -73,6 +73,8 @@ html[data-theme="ops-excel"] .view { background-color: #fff; background-image: l
 /* 제목줄: 엑셀 초록 */
 html[data-theme="ops-excel"] .top { background: var(--accent); border-bottom: 0; color: #fff; }
 html[data-theme="ops-excel"] .top .greet-t b, html[data-theme="ops-excel"] .top .greet-t span, html[data-theme="ops-excel"] .top .greet-date, html[data-theme="ops-excel"] .top .greet-date .ico, html[data-theme="ops-excel"] .top .crumb, html[data-theme="ops-excel"] .top .crumb b, html[data-theme="ops-excel"] .top .brand b, html[data-theme="ops-excel"] .top .btn.ghost { color: #fff; }
+html[data-theme="ops-excel"] .top .mini-mood .mk, html[data-theme="ops-excel"] .top .mini-mood .mt { color: rgba(255, 255, 255, .88); }   /* 엑셀 테마 폰: 초록 상단바 위 상태 줄(me Set status · partner Not set)이 진한 회색이라 안 보이던 것 → 흰 글자 */
+html[data-theme="ops-excel"] .vseg, html[data-theme="ops-excel"] .vseg-b { border-radius: 2px; }   /* Wins / Log 전환도 엑셀 테마의 각진 모서리로 */
 html[data-theme="ops-excel"] .top .btn.ghost:hover { background: rgba(255, 255, 255, .16); color: #fff; }
 html[data-theme="ops-excel"] .top .live { background: rgba(255, 255, 255, .92); }
 html[data-theme="ops-excel"] .top .greet-ic, html[data-theme="ops-excel"] .top .greet-date { background: rgba(255, 255, 255, .18); border-color: transparent; color: #fff; }
@@ -187,6 +189,7 @@ h1, h2, h3, h4 { letter-spacing: -.01em; }
 .wins-h { display: flex; align-items: center; gap: 10px; }
 .wins-h h3 { margin: 0; }
 .card.w-list { gap: 0; padding-top: 2px; padding-bottom: 2px; }
+.card.w-list > .empty { padding: 12px 0; }   /* 비었을 때: 12px 모서리 카드가 한 줄 높이(25px)라 알약처럼 보이던 것 → 카드 안 기본 여백 12px */
 .w-row { border-top: 1px solid var(--line); }
 .w-row:first-child { border-top: 0; }
 .w-row.fresh .w-line { background: var(--accent-bg); }
@@ -232,7 +235,7 @@ h1, h2, h3, h4 { letter-spacing: -.01em; }
 .tab.t-archive { margin-top: 8px; }
 .tab.t-archive::before { content: ''; position: absolute; left: 10px; right: 10px; top: -5px; height: 1px; background: var(--line); }
 .tab.t-more { display: none; }
-.cnt { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--crit); color: #fff; font: 600 12px var(--sans); margin-left: 6px; }
+.cnt { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--crit); color: var(--on-accent); font: 600 12px var(--sans); margin-left: 6px; }   /* 다크: 흰 글자/밝은 빨강 2.8:1 → 어두운 글자 7:1 (라이트·엑셀은 --on-accent 가 흰색이라 그대로) */
 
 /* 두 사람 상태 (사이드바 아래 / 폰은 상단 아래 줄) */
 .mood { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-top: 1px solid var(--line); }
@@ -335,6 +338,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; m
 .badge { display: inline-flex; align-items: center; font: 500 12px var(--sans); padding: 1px 7px; border-radius: 4px; background: var(--panel2); color: var(--sub); border: 1px solid transparent; letter-spacing: .02em; }
 .badge.ok { background: var(--okbg); color: var(--ok); }
 .badge.warn { background: var(--warnbg); color: var(--warn); }
+html[data-theme="ops-light"] .badge.warn { color: var(--warnfg); }   /* 밝은 테마: 노란 배지(water·light·feed 등) 글자 대비 4.3:1 → 6.6:1 (작은 글자 기준 4.5 이상) */
 .badge.bad { background: var(--critbg); color: var(--crit); }
 .badge.u0 { background: var(--accent-bg); color: var(--accent); }
 .new-tag { font: 600 12px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); background: var(--accent-bg); border-radius: 4px; padding: 1px 5px; margin-left: 6px; white-space: nowrap; }
@@ -830,6 +834,12 @@ html[data-theme="ops-light"] .pl-scene::after, html[data-theme="ops-excel"] .pl-
 
 /* ───────── 13. 접근성·움직임 ───────── */
 @media (prefers-reduced-motion: reduce) { .ln.tailnew, .jump, .mchip .ndot { animation: none; } .boot-log, .btn { transition: none; } }
+/* 움직임 줄이기: 빠져 있던 것 — 깜박이는 커서(무한 반복), 튀는 아이콘·배지·칩, 막대·스위치 미끄러짐. 취소선은 그어진 상태로 바로 */
+@media (prefers-reduced-motion: reduce) {
+  .pl-cmd .caret, .btn.okd .ico, .ev-row.fx-in .badge.warn, .ev.firmed { animation: none; }
+  .er-head b.strike::after { animation: none; width: 100%; }
+  .bar i, .stackbar i.seg, .switch input, .switch input::after, #updates-card { transition: none; }
+}
 
 /* 접는 카드 제목 줄 (Update history) */
 .fold-h { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; }
@@ -1254,6 +1264,7 @@ body:has(#modal-root .overlay) .cat-layer { visibility: hidden; }
 .cp-dn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 16px; }
 .cp-day.today .cp-dn { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .cp-day.sel { background: var(--accent-bg); }
+.cp-day.sel.today { background: none; }   /* 오늘을 고른 상태(기본)에서는 파란 동그라미 하나로 충분 — 동그라미 뒤 네모 바탕까지 겹쳐 이중 강조로 보이던 것 */
 .cp-dots { display: flex; gap: 3px; height: 7px; }
 .cp-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dot-0); box-sizing: border-box; }
 .cp-dot.u1 { background: var(--dot-1); }
@@ -1290,8 +1301,20 @@ html[data-theme="ops-excel"] .cp-fab { border-radius: 2px; }
   .mini-mood .mchip.empty .mav { display: none; }   /* 비어 있으면 + · 같은 기호 없이 "0 Set status" 만 */
   .mini-mood .mchip .ndot { position: static; flex: none; width: 8px; height: 8px; border: 0; margin-left: 2px; align-self: center; }
   .banner { flex-wrap: wrap; row-gap: 8px; font-size: 13px; }
-  .banner > :first-child { flex: 1 1 140px; min-width: 0; }
-  .banner .row { margin-left: auto; }
+  .banner { flex-wrap: nowrap; }   /* What's new: 글자 아래 줄로 떨어지던 버튼을 글자 오른쪽 한 줄로 (띠 높이 86px → 58px). 글자는 남는 폭에서 두 줄까지 */
+  .banner > :first-child { flex: 1 1 0; min-width: 0; line-height: 1.35; }
+  .banner .row { margin-left: auto; flex: none; flex-wrap: nowrap; }
+}
+/* 폰 상단 상태 줄이 'Set stat…'·'Not …'처럼 잘리던 것: 아이콘 사이 틈(4px)을 없애고(누르는 칸 44px 은 그대로) 상태 글자·간격을 조금 줄여 320~430px 에서 다 보이게 */
+@media (max-width: 759px) {
+  .top { gap: 4px; }
+  .top .right { gap: 0; }
+  .mini-mood { gap: 8px; }
+  .mini-mood .mbody { gap: 3px; }
+  .mini-mood .mk, .mini-mood .mt { font-size: 12px; }
+  /* Syslog Wins / Log 전환: 왼쪽에 작게 떠 있던 상자 → 폰 폭을 채우는 반반 두 칸 (엄지로 누르기 쉽게, 오른쪽 빈자리 없이) */
+  .vseg.span-all { justify-self: stretch; }
+  .vseg.span-all .vseg-b { flex: 1 1 0; justify-content: center; }
 }
 @media (max-width: 359px) {
   .top { padding-left: 12px; }

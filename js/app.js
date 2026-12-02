@@ -824,7 +824,7 @@ function renderView() {
     if (S.updateReady) banners.push(h('div', { class: 'banner warn upd' }, h('span', { text: '앱이 업데이트됐어요. 새로고침해 주세요.' }), btn('Refresh', doRefresh, 'small primary')));   // 열려 있던 앱에 새 버전을 알린다
     if (isWriter() && S.tab !== 'inbox' && pendingCheckin()) banners.push(h('div', { class: 'banner warn' }, h('span', { text: '상대가 무슨 일 있는지 물어봤어요.' }), btn('Reply', () => openCheckinReply(pendingCheckin()), 'small primary')));
     if (!S.canWrite) banners.push(h('div', { class: 'banner warn', text: '읽기 전용이에요. 쓰려면 소유자가 "편집 가능(Contributor)"으로 초대해야 해요.' }));
-    if (clUnread().length) banners.push(h('div', { class: 'banner' }, h('span', { text: `What's new · ${clUnread().length} update${clUnread().length === 1 ? '' : 's'}` }), h('span', { class: 'row' }, btn('See', seeUpdates, 'small'), btn('Confirm all', () => clConfirm(CHANGELOG.map((e) => e.id)), 'small'))));
+    if (clUnread().length) banners.push(h('div', { class: 'banner' }, h('span', { text: `What's new · ${clUnread().length}\u00a0update${clUnread().length === 1 ? '' : 's'}` }), h('span', { class: 'row' }, btn('See', seeUpdates, 'small'), btn('Confirm all', () => clConfirm(CHANGELOG.map((e) => e.id)), 'small'))));
     if (S.sandbox) banners.push(h('div', { class: 'sbchip', title: '이 기기에만 저장되고 상대에게 전달되지 않아요' }, h('span', { text: 'Sandbox · saved on this device only' }), btn('Exit', () => boot(), 'small quiet')));
     else if (!S.cloud) banners.push(h('div', { class: 'banner', text: '혼자 쓰는 모드: 공유 저장소에 연결되지 않아 이 기기에만 저장돼요.' }));
     else if (S.push === 'need-install') banners.push(h('div', { class: 'banner', text: '홈 화면에 추가하면 앱이 꺼져 있어도 알림을 받을 수 있어요.' }, btn('How to', openInstall, 'small')));

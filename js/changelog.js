@@ -2,6 +2,17 @@
 // items: [종류, 내용] — 종류는 new(새 기능) · change(바뀐 것) · fix(고친 것). 내용은 명사형으로 짧게, 요점만.
 export const CL_TAGS = ['new', 'change', 'fix'];
 export const CHANGELOG = [
+  { id: '2026-12-02-a', date: '12/2', title: '디자인 다듬기 9가지', items: [
+    ['fix', '폰 상단 상태 줄이 "Set stat…" 처럼 잘리던 것'],
+    ['fix', '엑셀 테마 폰: 초록 상단바 위 상태 글자가 안 보이던 것'],
+    ['fix', '다크 테마: 빨간 숫자 배지의 숫자가 잘 안 보이던 것'],
+    ['fix', '밝은 테마: 노란 배지(water·light·feed) 글자가 흐리던 것'],
+    ['change', "폰 What's new 띠: 버튼을 글자 옆 한 줄로 (띠가 낮아짐)"],
+    ['change', '폰 달력: 오늘을 고르면 파란 동그라미 하나만'],
+    ['change', '폰 Syslog: Wins / Log 전환을 화면 폭 반반 두 칸으로'],
+    ['change', 'Syslog Wins 가 비었을 때 안내 칸에 카드 여백'],
+    ['change', '움직임 줄이기 설정이면 남은 움직임(깜박이는 커서 등)도 멈춤'],
+  ] },
   { id: '2026-11-29-a', date: '11/29', title: '하루 두 번 안부 푸시', items: [
     ['new', '아침 9시 "Good morning! 😊" 좋은 말 한 줄 푸시'],
     ['new', '점심 12시 "Lunch time! 😋" 밥·산책 한 줄 푸시 (저녁은 없음)'],
