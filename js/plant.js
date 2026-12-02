@@ -10,6 +10,7 @@ const NAME = { water: 'moisture', light: 'light', feed: 'nutrients' };
 const NAME_IC = { water: 'drop', light: 'sun', feed: 'flask' };   // 수치 이름 앞 작은 아이콘
 const TOOL_KIND = { water: 'water', sun: 'light', feed: 'feed' };
 const DONE_WORD = { water: 'watered', light: 'sunlight', feed: 'nutrients' };
+const CHAT_WORD = { water: 'Watered', light: 'Gave sunlight', feed: 'Gave nutrients' };
 const HINT0 = '# pick a tool: 1 water · 2 sun · 3 feed';
 const HINTS = { water: '# hold the can over the pot to sprinkle', sun: '# hold the sun above the plant', feed: '# hold the dropper over the soil' };
 const CAN = ['.....HHHH.......', '....H....H......', '.BBBBBBBBB....SS', 'HBLLBBBBBB...SS.', 'HBLBBBBBBBSSSS..', 'HBBBBBBBBBS.....', '.BBBBBBBBB......', '.DDDDDDDDD......', '..DDDDDDD.......'];
@@ -18,11 +19,23 @@ const DROPPER = ['..RRR..', '..RRR..', '...R...', '..WWW..', '..WLW..', '..WLW..
 // 데이지(둥근 꽃잎 8장 — 물방울 모양, 꽃잎 사이 틈). W 흰 꽃잎 · w 꽃잎 안쪽 크림 · Y 노란 가운데 · h 하이라이트 · d 그늘
 const DAISY = ['......W......', '.W...WWW...W.', '..WW.WWW.WW..', '..WW..W..WW..', '....W.w.W....', '.WW..hYY..WW.', 'WWWWwYYYwWWWW', '.WW..YYd..WW.', '....W.w.W....', '..WW..W..WW..', '..WW.WWW.WW..', '.W...WWW...W.', '......W......'];
 const DCOL = { W: '#ffffff', w: '#efe7d6', Y: '#f5c542', h: '#ffe7a3', d: '#d9a12b' };
+// 꽃 5종 (025): 꽃이 피었을 때의 머리 그림. 새싹·잎은 모두 같은 초록이라 꽃이 피기 전에는 무슨 꽃인지 알 수 없다 (봉오리 색만 살짝)
+const FCOL = { ...DCOL, R: '#e5484d', r: '#a8323a', V: '#8e6bd8', v: '#c3a9f0', O: '#e08a2c', B: '#6b4425', b: '#4a2d18', C: '#3aa76d', c: '#25744a', K: '#f08bb4', k: '#c95a86', G: '#2fa36f' };
+const HEAD = {
+  daisy: DAISY,
+  tulip: ['.R..R.R..', 'RR.RRR.RR', 'RRRRRRRRR', 'RrRRRRRrR', 'RRrRRRrRR', '.RRRRRRR.', '..RRRRR..', '...RRR...'],
+  lavender: ['...v...v...', '..vVv.vVv..', '...V...V...', '..VvV.VvV.v', '...V...V.vV', '..VvV.VvV.V', '...V...V..G', '....G..G.G.', '.....GGG...'],
+  sunflower: ['....Y.Y.Y....', '..YYYYYYYYY..', '.YYOOOOOOOYY.', 'YYOBBBBBBBOYY', '.YOBbBBBbBOY.', 'YYOBBBBBBBOYY', '.YOBBbBbBBOY.', 'YYOBBBBBBBOYY', '.YYOOOOOOOYY.', '..YYYYYYYYY..', '....Y.Y.Y....'],
+};
+// 선인장은 줄기 대신 몸통 전체 (맨 아래 줄이 화분 위)
+const CACTUS = ['....KKK...', '...KkKkK..', '....KKK...', '....CCC...', '...CCcCC..', 'CC.CCcCC..', 'CC.CCcCC.C', '.CCCCcCCCC', '...CCcCC..', '...CCcCC..', '...CCcCC..', '...CCcCC..'];
+const BUD = { daisy: ['WWW', 'WwW'], sunflower: ['YYY', 'YOY'], tulip: ['RRR', 'RrR'], lavender: ['vVv', '.V.'], cactus: ['KKK', 'KkK'] };
+const KIND_NAME = (k) => k || 'daisy';
 // 그림 위에 한 줄씩 타자로 찍히는 로그(A안). 상태에 맞는 줄을 돌아가며 보여 준다. 26자 이내.
 function ambientLines(M) {
   const L = [];
-  if (M.fetching) return [`> fetching seed... ${fetchPct(M)}%`, `> ETA ${hm(M.seedAt)}`, '> soil ready, pot clean'];
-  if (M.stage >= 4 && M.n) return [`> daisy #${M.n} bloom stable`, '> plant a new seed?', `> uptime ${M.age}d, stage 4/4`];
+  if (M.fetching) return ['> fetch seed://??????'];
+  if (M.stage >= 4 && M.n) return [`> ${KIND_NAME(M.kind)} #${M.n} bloom stable`, '> plant a new seed?', `> uptime ${M.age}d, stage 4/4`];
   if (M.wilting) L.push('> warn: soil dry 2d', '> wilt detected, need care');
   const both = KINDS.every((k) => M.mine[k] >= HALF) && KINDS.every((k) => M.theirs[k] >= HALF);
   if (both) L.push('> sync ok: 0+1 done', '> growth job queued');
@@ -55,7 +68,6 @@ export function createGarden({ onCare, onYes, onRefresh, icon }) {
   const meta = h('div', { class: 'pl-meta' }), today = h('div', { class: 'pl-today' }), log = h('div', { class: 'pl-log' }), hint = h('div', { class: 'pl-hint', text: HINT0 });
   // 꽃이 핀 뒤: 그림 안 도트 상자 "새로운 식물을 키울까요?" (둘 다 Yes 해야 씨앗을 가져온다), 접으면 오른쪽 위 작은 칩
   const ask = h('div', { class: 'pl-ask', role: 'dialog', 'aria-label': '새로운 식물을 키울까요?' }), chip = h('button', { type: 'button', class: 'pl-new' });
-  const rest = h('div', { class: 'pl-rest', text: '# 씨앗을 가져오는 동안 돌보기는 쉬어요' });
   const ops = Object.keys(HINTS).map((t, i) => h('button', { type: 'button', class: 'op', 'aria-pressed': 'false', 'data-tool': t, on: { click: () => pick(t) } }, h('kbd', { text: String(i + 1) }), t));
   const who = [0, 1].map((u) => h('span', { class: 'pl-who u' + u }, h('i'), u ? 'partner' : 'me'));
   // 접기: 이 기기에서만 기억 (접으면 제목 줄에 단계·나이만)
@@ -64,14 +76,15 @@ export function createGarden({ onCare, onYes, onRefresh, icon }) {
   const sum = h('span', { class: 'pl-sum' }), chev = h('span', { class: 'pl-chev' });
   const setFold = (v) => { folded = v; el.classList.toggle('folded', v); hd.setAttribute('aria-expanded', String(!v)); hd.title = v ? 'Show uptime' : 'Hide uptime'; chev.replaceChildren(icon ? icon(v ? 'chevD' : 'chevU') : (v ? '+' : '−')); try { localStorage.setItem(FOLD, v ? '1' : '0'); } catch { /* 없음 */ } };
   const hd = h('button', { type: 'button', class: 'pl-hd', on: { click: () => setFold(!folded) } }, chev, h('h3', { class: 'h-ic' }, icon ? icon('leaf') : null, 'Uptime'), h('span', { class: 'sp' }), sum, ...who);
+  const ps = h('span', { class: 'ps', text: '~/daisy $' });
   const el = h('div', { class: 'pl' },
     hd,
     h('div', { class: 'pl-term' },
       h('div', { class: 'pl-tt' }, h('b', { class: 'r' }), h('b', { class: 'y' }), h('b', { class: 'g' }), h('span', { text: 'garden@prod-api-02: ~/daisy' })),
       h('div', { class: 'pl-in' },
         h('div', { class: 'pl-body' }, scene, h('div', { class: 'pl-stats' }, ...KINDS.map(stat), meta, today)),
-        h('div', { class: 'pl-cmd', role: 'toolbar', 'aria-label': 'Care' }, h('span', { class: 'ps', text: '~/daisy $' }), ...ops, h('span', { class: 'caret' })),
-        hint, rest),
+        h('div', { class: 'pl-cmd', role: 'toolbar', 'aria-label': 'Care' }, ps, ...ops, h('span', { class: 'caret' })),
+        hint),
       log));
   scene.append(ask, chip);
   setFold(folded);
@@ -97,7 +110,13 @@ export function createGarden({ onCare, onYes, onRefresh, icon }) {
   function plant() {
     if (M.fetching) {   // 빈 화분(진행 막대 = 씨앗 가져오는 정도) + 위에 씨앗 봉투
       R(PX - 8, 30, 16, 4, T.l2); R(PX - 7, 31, 14, 2, T.bg); R(PX - 7, 31, Math.round(14 * fetchPct(M) / 100), 2, T.ok);
-      sprite(PACK, { K: '#6b7482', P: '#d9c49a', Y: '#f5c542', G: T.ok }, PX - 4, 11, false);
+      sprite(PACK, { K: '#6b7482', P: '#d9c49a', Y: '#8e96a3', G: T.ok }, PX - 4, 9, false);
+      const pct = fetchPct(M), SEG = 16;   // 그림 한가운데: 진행 막대 + 몇 % · 도착 시각
+      for (let i = 0; i < SEG; i++) R(8 + i * 2, 20, 1, 1, i < Math.round(pct / 100 * SEG) ? T.ok : T.l2);
+      cx.font = '500 10px "JetBrains Mono", ui-monospace, monospace'; cx.textBaseline = 'top'; cx.textAlign = 'center';
+      cx.fillStyle = T.tx; cx.fillText('fetch seed://??????', PX * S, 6 * S);
+      cx.fillStyle = T.ok; cx.fillText(`${pct}% · ETA ${hm(M.seedAt)}`, PX * S, 23 * S);
+      cx.textAlign = 'left';
       return;
     }
     const wilt = M.wilting, base = 29;
@@ -105,14 +124,15 @@ export function createGarden({ onCare, onYes, onRefresh, icon }) {
     R(PX - 8, 30, 16, 4, T.l2); R(PX - 7, 31, 14, 2, T.bg); R(PX - 7, 31, Math.max(0, Math.round(14 * Math.min(1, M.age / 14))), 2, wilt ? T.warn : T.ok);   // 진행 막대 화분
     if (st.wet > 0) R(PX - 7, 31, 14, 2, '#8fd0ff', 0.25);
     if (M.stage === 0) { P(PX, base, leaf); return; }
+    if (M.stage === 4 && M.kind === 'cactus') { sprite(CACTUS, FCOL, PX - 5, base - CACTUS.length + 1, wilt); return; }
     const hgt = [0, 3, 6, 8, 10][M.stage], dr = wilt ? 1 : 0;
     for (let i = 0; i < hgt; i++) P(PX, base - i, stem);
     const top = base - hgt + 1;
     if (M.stage >= 2) { R(PX - 3, base - 2 + dr, 2, 1, leaf); R(PX + 2, base - 4 + dr, 2, 1, leaf); }
     if (M.stage >= 3) R(PX - 3, base - 6 + dr, 2, 1, leaf);
     if (M.stage === 1 || M.stage === 2) { P(PX - 1, top - 1 + dr, leaf); P(PX + 1, top - 1 + dr, leaf); }
-    if (M.stage === 3) sprite(['WWW', 'WwW'], { W: '#efe8da', w: '#e2d8c4' }, PX - 1, top - 2 + dr, wilt);
-    if (M.stage === 4) sprite(DAISY, DCOL, PX - 6, top - 12 + dr, wilt);
+    if (M.stage === 3) sprite(BUD[KIND_NAME(M.kind)] || BUD.daisy, { ...FCOL, W: '#efe8da', w: '#e2d8c4' }, PX - 1, top - 2 + dr, wilt);
+    if (M.stage === 4) { const hd = HEAD[KIND_NAME(M.kind)] || DAISY; sprite(hd, FCOL, PX - Math.floor(hd[0].length / 2), top - hd.length + 1 + dr, wilt); }
   }
   function draw() {
     if (!cv.isConnected) return;
@@ -148,10 +168,11 @@ export function createGarden({ onCare, onYes, onRefresh, icon }) {
     }
     const doneMe = KINDS.every((k) => mine(k) >= HALF), doneThem = KINDS.every((k) => M.theirs[k] >= HALF);
     who[0].classList.toggle('on', doneMe); who[1].classList.toggle('on', doneThem);
-    const TH = [0, 2, 5, 9, 14], next = TH.find((n) => n > M.age), prev = next ? TH[TH.indexOf(next) - 1] : 14;
+    const TH = M.th || [0, 2, 5, 9, 14], next = TH.find((n) => n > M.age), prev = next ? TH[TH.indexOf(next) - 1] : TH[4];
     const pct = next ? (M.age - prev) / (next - prev) : 1, SEG = 10, fill = Math.round(pct * SEG);
     const ph = phase();
     el.classList.toggle('fetching', ph === 'fetch');
+    ps.textContent = `~/${M.secret ? '???' : KIND_NAME(M.kind)} $`;
     const hidden = lsNum(ASKHIDE) === M.n, asking = ph === 'ask' && !hidden && st.cele <= 0;
     el.classList.toggle('asking', asking); el.classList.toggle('bloomed', ph === 'ask');
     if (ph !== 'grow' && st.tool) pick(st.tool);   // 꽃이 핀 뒤·씨앗을 기다리는 동안은 도구를 내려놓는다
@@ -167,15 +188,17 @@ export function createGarden({ onCare, onYes, onRefresh, icon }) {
       h('div', { class: 'pl-m1' }, ic('clock'), ...['uptime ', h('b', { text: M.age + 'd' }), ' · stage ', h('b', { text: M.stage + '/4' }), M.wilting ? h('span', { class: 'pl-wilt', text: ' · wilting' }) : ''].filter((x) => x !== '')),
       h('div', { class: 'pl-next' }, h('span', { class: 'lb' }, ic('arrowOut'), next ? `next ${M.stage + 1}/4` : 'bloom'),
         h('span', { class: 'pl-nbar' }, ...Array.from({ length: SEG }, (_, i) => h('s', { class: i < fill ? 'on' : '' }))),
-        h('span', { class: 'lf', text: next ? `${next - M.age}d left` : 'done' })));
+        h('span', { class: 'lf', text: next ? (M.secret ? '' : `${next - M.age}d left`) : 'done' })));
     // 오늘: 사람마다 한 줄. 다 했으면 done, 아니면 남은 것(water·light·feed)을 배지로
     const row = (u, done, left) => h('div', { class: 'pl-tr' }, h('span', { class: `k u${u}${done ? ' on' : ''}`, text: u ? 'partner' : 'me' }),
       done ? h('span', { class: 'badge ok', text: 'done' }) : [h('span', { class: 'nd', text: 'needs' }), ...left.map((k) => h('span', { class: 'badge warn', text: k }))]);
     today.replaceChildren(h('span', { class: 'lb' }, ic('calendar'), doneMe && doneThem ? 'today · all 100% → growing' : 'today' ),
       row(0, doneMe, KINDS.filter((k) => mine(k) < HALF)), row(1, doneThem, KINDS.filter((k) => M.theirs[k] < HALF)));
     sum.textContent = M.fetching ? 'fetching seed…' : `stage ${M.stage}/4 · ${M.age}d${M.wilting ? ' · wilting' : ''}`;
-    log.replaceChildren(...(M.log.length ? M.log.slice(0, 6).map((l) => h('div', null, h('span', { class: 't', text: hm(l.ts) }), h('span', { class: 'u' + l.who, text: String(l.who) }), h('span', { text: DONE_WORD[l.k] || l.k }), h('span', { class: 'g', text: `+${l.n * 10}%` })))
-      : [h('div', { class: 'pl-empty', text: '# no care yet today' })]));
+    // 돌본 기록: 게임 채팅창처럼 (고딕, 최신이 맨 아래, me 파랑 · partner 노랑 태그, 둘 다 다 채우면 초록 시스템 줄)
+    const rows = M.log.slice(0, 6).reverse().map((l) => h('div', { class: 'pc-ln' }, h('span', { class: 't', text: hm(l.ts) }), h('b', { class: 'u' + l.who, text: l.who ? 'partner' : 'me' }), h('span', { class: 'm', text: CHAT_WORD[l.k] || l.k }), h('span', { class: 'g', text: `+${l.n * 10}%` })));
+    if (doneMe && doneThem) rows.push(h('div', { class: 'pc-ln sys', text: 'Both done today · growing' }));
+    log.replaceChildren(...(rows.length ? rows : [h('div', { class: 'pl-empty', text: 'No care yet today' })]));
   }
   const ASKHIDE = 'svcmon.plant.askHide', BLOOMSEEN = 'svcmon.plant.bloomSeen', SEEDSEEN = 'svcmon.plant.seedSeen';
   // 새 식물 상자: 누가 Yes 했는지 (0 me 파랑 / 1 partner 노랑), 내 버튼은 Yes·Not yet 또는 Waiting…·Undo
@@ -189,7 +212,6 @@ export function createGarden({ onCare, onYes, onRefresh, icon }) {
     const who = (u, name, on, extra) => h('span', { class: `u${u}${on ? ' on' : ''}` }, h('i'), name + (on ? ' · yes' : extra || ''));
     ask.replaceChildren(
       h('div', { class: 'at', text: '새로운 식물을 키울까요?' }),
-      h('div', { class: 'as', text: me ? 'partner 가 Yes 하면 씨앗을 가져와요' : them ? 'partner 가 먼저 Yes 했어요' : '지금 꽃은 Garden 선반으로 옮겨져요' }),
       h('div', { class: 'aw' }, who(0, 'me', me), who(1, 'partner', them, me ? ' · waiting' : '')),
       M.canWrite ? h('div', { class: 'ab' }, me ? [pb('Waiting…', '', null, true), pb('Undo', 't', () => onYes?.(M.n, false))]
         : [pb('Yes', '', () => { lsPut(ASKHIDE, 0); onYes?.(M.n, true); }), pb('Not yet', 't', () => { lsPut(ASKHIDE, M.n); paint(); })]) : null);
@@ -199,7 +221,7 @@ export function createGarden({ onCare, onYes, onRefresh, icon }) {
   function moments() {
     if (M.stage >= 4 && !M.fetching && lsNum(BLOOMSEEN) < M.n) {
       lsPut(BLOOMSEEN, M.n); st.cele = 70;
-      st.q = [`[ OK ] daisy #${M.n} bloomed`, `[ OK ] ${M.age}d together 0+1`, '> plant a new seed?'];   // 그림 폭(26자) 안에
+      st.q = [`[ OK ] ${KIND_NAME(M.kind)} #${M.n} bloomed`, `[ OK ] ${M.age}d together 0+1`, '> plant a new seed?'];   // 그림 폭(26자) 안에
     } else if (!M.fetching && M.n > 1 && M.stage < 4 && lsNum(SEEDSEEN) < M.n) { lsPut(SEEDSEEN, M.n); st.q = [`[ OK ] seed planted #${M.n}`]; }
     if (!st.ok && st.q.length) st.ok = { s: st.q.shift(), n: reduceMotion() ? 99 : 0, life: 46 };
   }
@@ -254,14 +276,18 @@ export function createGarden({ onCare, onYes, onRefresh, icon }) {
 
 // 다 키운 화분(Garden 선반)용 작은 도트 그림: 데이지 + 줄기 + 화분. i 로 화분 색이 돌아가며 바뀐다. 식물은 움직이지 않는다
 const POT_COL = [['#c9774a', '#b3623a'], ['#e8dcc6', '#d3c5a8'], ['#8d9bb0', '#76849a'], ['#9ccdb8', '#82b8a2'], ['#e8a0b4', '#d58a9f']];
-export function potSvg(i, px = 4, growing = false) {
+export function potSvg(i, px = 4, growing = false, kind = 'daisy') {
   const [a, b] = POT_COL[i % POT_COL.length], NS = 'http://www.w3.org/2000/svg', g = [];
   const r = (x, y, w, hh, c) => g.push(`<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${c}"/>`);
   if (growing) { r(7, 15, 1, 3, '#2fa36f'); r(5, 14, 2, 1, '#2fa36f'); r(8, 13, 2, 1, '#2fa36f'); }
   else {
-    DAISY.forEach((row, y) => [...row].forEach((k, x) => { if (DCOL[k]) r(x + 1, y, 1, 1, DCOL[k]); }));
-    for (let k = 0; k < 5; k++) r(7, 13 + k, 1, 1, '#2fa36f');
-    r(5, 15, 2, 1, '#2fa36f'); r(8, 16, 2, 1, '#2fa36f');
+    if (kind === 'cactus') CACTUS.forEach((row, y) => [...row].forEach((k, x) => { if (FCOL[k]) r(x + 2, y + 6, 1, 1, FCOL[k]); }));
+    else {
+      const hd = HEAD[kind] || DAISY, x0 = Math.floor((15 - hd[0].length) / 2), y0 = 13 - hd.length;
+      hd.forEach((row, y) => [...row].forEach((k, x) => { if (FCOL[k]) r(x + x0, y + y0, 1, 1, FCOL[k]); }));
+      for (let k = 0; k < 5; k++) r(7, 13 + k, 1, 1, '#2fa36f');
+      r(5, 15, 2, 1, '#2fa36f'); r(8, 16, 2, 1, '#2fa36f');
+    }
   }
   r(3, 18, 9, 2, a); r(3, 19, 9, 1, b); r(4, 20, 7, 2, a); r(5, 22, 5, 1, b);
   const t = document.createElement('template');

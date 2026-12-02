@@ -1167,7 +1167,8 @@ const plantCare = (d) => (d.day === dayKey() && d.care ? { ...PLANT_ZERO, ...d.c
 function plantModel() {
   const me = plantDoc(roleName()), them = plantDoc(otherRole());
   // 한 그루씩: 함께 다 채운 날 14일에 꽃 → 둘 다 Yes → 다음 새벽 4시 씨앗 → 새 그루 (계산은 logic.plantCycle, 서버 DB 023 plant_gen 과 같은 규칙)
-  const C = L.plantCycle({ meDone: me.done, themDone: them.done, meYes: me.yes, themYes: them.yes, now: Date.now(), dk: dayKey });
+  const C = L.plantCycle({ meDone: me.done, themDone: them.done, meYes: me.yes, themYes: them.yes, kinds: sd('plant_state').kinds || {}, now: Date.now(), dk: dayKey });
+  C.th = L.stageDays(C.total); C.secret = C.n > 1 && C.stage < 4;   // 둘째 그루부터는 꽃이 피기 전까지 무슨 꽃인지·남은 날을 숨긴다
   const lg = (d, who) => (Array.isArray(d.log) ? d.log : []).map((l) => ({ ...l, who }));
   return { ...C, mine: plantCare(me), theirs: plantCare(them), log: [...lg(me, 0), ...lg(them, 1)].sort((x, y) => y.ts - x.ts), canWrite: !!(S.store && S.canWrite) };
 }
@@ -1197,11 +1198,11 @@ function gardenCard() {
 function gardenShelf() {
   const M = plantModel(); if (!M.grown.length) return null;
   const open = M.grown.find((g) => g.n === S.gdOpen);
-  const pot = (i, top, sub, cls, n) => h(n ? 'button' : 'div', { class: 'gd-pot' + (cls ? ' ' + cls : '') + (n && n === S.gdOpen ? ' on' : ''), ...(n ? { type: 'button', 'aria-expanded': String(n === S.gdOpen), on: { click: () => { S.gdOpen = S.gdOpen === n ? null : n; renderView(); } } } : {}) }, potSvg(i, 4, cls === 'now'), h('b', { text: top }), h('span', { text: sub }), n ? h('i', { class: 'gd-star', 'aria-hidden': 'true' }) : null);   // 다 키운 꽃 옆 작은 별
+  const pot = (i, top, sub, cls, n, kind) => h(n ? 'button' : 'div', { class: 'gd-pot' + (cls ? ' ' + cls : '') + (n && n === S.gdOpen ? ' on' : ''), ...(n ? { type: 'button', 'aria-expanded': String(n === S.gdOpen), on: { click: () => { S.gdOpen = S.gdOpen === n ? null : n; renderView(); } } } : {}) }, potSvg(i, 4, cls === 'now', kind), h('b', { text: top }), h('span', { text: sub }), n ? h('i', { class: 'gd-star', 'aria-hidden': 'true' }) : null);   // 다 키운 꽃 옆 작은 별
   const now = M.fetching ? 'seed…' : M.stage === 4 ? 'blooming' : `day ${M.age}`;
   return h('section', { class: 'card gd-card span-all' }, h('div', { class: 'row' }, cardTitle('Garden'), h('span', { class: 'sp' }), h('span', { class: 'cm-n', text: `${M.grown.length} grown` })),
-    h('div', { class: 'gd-shelf' }, M.grown.map((g) => pot(g.n - 1, `daisy #${g.n}`, `${fmtMD(g.from)} ~ ${fmtMD(g.to)}`, '', g.n)), pot(M.grown.length, 'growing…', now, 'now')),
-    open ? h('div', { class: 'gd-info' }, h('b', { text: `daisy #${open.n}` }),
+    h('div', { class: 'gd-shelf' }, M.grown.map((g) => pot(g.n - 1, `${g.kind} #${g.n}`, `${fmtMD(g.from)} ~ ${fmtMD(g.to)}`, '', g.n, g.kind)), pot(M.grown.length, 'growing…', now, 'now')),
+    open ? h('div', { class: 'gd-info' }, h('b', { text: `${open.kind} #${open.n}` }),
       h('span', { text: `${fmtMD(open.from)} ~ ${fmtMD(open.to)}` }), h('span', { text: `bloom ${fmtMD(open.bloom)}` }), h('span', { text: `${open.days} days together` })) : null);
 }
 // ── 오늘 퇴근 시간 (024): 각자 자기 문서 eta_역할 = { day, askAt, off: 'HH:MM'|'late'|'unsure', offAt }. day 가 오늘(새벽 4시 경계)이 아니면 빈 것 ──
@@ -1229,18 +1230,31 @@ function etaAskBanner() {
   if (!them.askAt || (mine.offAt && mine.offAt >= them.askAt)) return null;
   return h('div', { class: 'eta-ban', role: 'status' }, h('p', {}, etaIcon(), 'partner 가 퇴근 시간을 물어봤어요'), etaPicker(etaAnswer, mine));
 }
+// 디지털 시계 숫자: 7개 막대(켜진 것은 카드 주황, 꺼진 것은 옅은 그림자). 'HH:MM' 만 받는다 (정해진 모양으로만 그림)
+const SEG = { a: 'M3 1h8l-1.5 2h-5z', b: 'M12 2l-2 1.6v7.2l2 1.2z', c: 'M12 13l-2 1.2v7.2l2 1.6z', d: 'M3 24h8l-1.5-2h-5z', e: 'M2 13l2 1.2v7.2l-2 1.6z', f: 'M2 2l2 1.6v7.2l-2 1.2z', g: 'M3.5 12.5l1.5-1h4l1.5 1-1.5 1h-4z' };
+const SEG_ON = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
+function segClock(t, cls = '') {
+  if (!/^\d\d:\d\d$/.test(t || '')) return null;
+  const digit = (n, x) => Object.keys(SEG).map((k) => `<path transform="translate(${x} 0)" d="${SEG[k]}" class="${SEG_ON[n].includes(k) ? 'on' : 'off'}"/>`).join('');
+  const [a, b, , c, d] = t.split('').map((ch) => (ch === ':' ? -1 : +ch));
+  const w = `<svg class="seg ${cls}" viewBox="0 0 66 25" role="img" aria-label="${t}">${digit(a, 0)}${digit(b, 14)}<rect class="on" x="29.5" y="7" width="2.5" height="2.5"/><rect class="on" x="29.5" y="15.5" width="2.5" height="2.5"/>${digit(c, 36)}${digit(d, 50)}</svg>`;
+  const tpl = document.createElement('template'); tpl.innerHTML = w; return tpl.content.firstChild;   // 숫자는 위에서 HH:MM 으로 확인한 것만
+}
+// 답 한 칸: 시간이면 디지털 시계, 야근·모르겠어면 작은 태그 + 아래 줄에 사유
+const etaShow = (e, small) => (/^\d\d:\d\d$/.test(e.off || '') ? segClock(e.off, small ? 'sm' : '')
+  : h('span', { class: 'eta-ans' }, h('span', { class: 'eta-tag ' + (e.off === 'late' ? 'late' : 'uns'), text: etaText(e.off) }), e.why ? h('span', { class: 'eta-whyt', text: e.why }) : null));
 // Today off 카드 (Dashboard·Overview 맨 위)
 function etaCard() {
   const them = etaOf(otherRole()), mine = etaOf(roleName()), now = Date.now();
   const nextAsk = (mine.askAt || 0) + ETA_HOUR, canAsk = S.canWrite && now >= nextAsk;
-  const tv = them.off ? h('span', { class: 'eta-ans' }, h('span', { class: 'eta-val ' + (them.off === 'late' ? 'late' : them.off === 'unsure' ? 'uns' : 'time'), text: etaText(them.off) }), them.why && /late|unsure/.test(them.off) ? h('span', { class: 'eta-whyt', text: them.why }) : null)
+  const tv = them.off ? etaShow(them, false)
     : h('span', { class: 'eta-none', text: mine.askAt ? `물어봤어요 · ${hm(mine.askAt)}` : '아직 몰라요' });
   const ask = !them.off || them.off === 'unsure' ? (canAsk ? btn('Ask partner', act(async () => { await etaSave({ askAt: Date.now() }); toast('Asked'); renderView(); }), 'small eta-go')
     : S.canWrite ? h('button', { type: 'button', class: 'btn small eta-wait', disabled: true }, `Ask again · ${hm(nextAsk)}`) : null) : null;
-  const meRow = h('div', { class: 'eta-ln' }, h('span', { class: 'k', text: 'me' }), mine.off ? h('span', { class: 'eta-me', text: etaText(mine.off) + (mine.why && /late|unsure/.test(mine.off) ? ' · ' + mine.why : '') }) : h('span', { class: 'eta-none', text: '–' }),
+  const meRow = h('div', { class: 'eta-ln' }, h('span', { class: 'k', text: 'me' }), mine.off ? etaShow(mine, true) : h('span', { class: 'eta-none', text: '–' }),
     S.canWrite ? h('button', { type: 'button', class: 'eta-set', on: { click: () => { const close = modal({ title: '오늘 퇴근', body: etaPicker((v, w) => etaAnswer(v, w).then(() => close()), mine), actions: [], x: true }); } } }, mine.off ? 'Change' : 'Set') : null);
   return h('section', { class: 'card eta-card span-all' }, h('h3', { class: 'h-ic' }, etaIcon(), 'Today off'),
-    h('div', { class: 'eta-ln' }, h('span', { class: 'k', text: 'partner' }), tv, them.offAt ? h('small', { text: `${hm(them.offAt)} 답함` }) : null), meRow,
+    h('div', { class: 'eta-ln' }, h('span', { class: 'k', text: 'partner' }), tv), meRow,
     ask ? h('div', { class: 'eta-acts' }, ask) : null);
 }
 function viewDash() {

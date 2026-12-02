@@ -238,8 +238,13 @@ export const fmtLine = (l, hmsStr) => `${hmsStr} ${l.level} ${l.service} [${l.co
 // 둘 다 Yes 하면 늦게 누른 시각에서 다음 새벽 4시(한국 시간, 최소 3시간 뒤)에 씨앗이 오고, 그날부터 새 그루의 날을 센다.
 // 저장은 각자 자기 식물 문서의 yes: { 그루번호: 누른 시각 } 뿐. 서버(DB 023 plant_gen)와 같은 규칙으로 계산한다.
 export const PLANT_BLOOM = 14;
+// 꽃 5종과 꽃까지 함께 돌본 날 (실제 피는 순서를 따라 9~19일). 첫 그루는 데이지, 다음부터는 서버가 둘째 Yes 때 무작위로(한 바퀴 안 중복 없이) 뽑아 plant_state.kinds 에 적는다
+export const PLANT_KINDS = { daisy: 14, sunflower: 9, tulip: 11, lavender: 17, cactus: 19 };
+export const kindDays = (k) => PLANT_KINDS[k] || PLANT_BLOOM;
 const DAY_MS = 864e5, H3 = 3 * 3600e3;
-export const plantStage = (age) => (age >= 14 ? 4 : age >= 9 ? 3 : age >= 5 ? 2 : age >= 2 ? 1 : 0);
+// 단계는 꽃까지 기간에 맞춰 같은 비율로 (14일 기준 2·5·9·14)
+export const plantStage = (age, days = PLANT_BLOOM) => (age >= days ? 4 : age >= Math.round(days * 9 / 14) ? 3 : age >= Math.round(days * 5 / 14) ? 2 : age >= Math.max(1, Math.round(days * 2 / 14)) ? 1 : 0);
+export const stageDays = (days = PLANT_BLOOM) => [0, Math.max(1, Math.round(days * 2 / 14)), Math.round(days * 5 / 14), Math.round(days * 9 / 14), days];
 /** 씨앗 도착 시각: 다음 새벽 4시(KST = UTC 19:00). 그때까지 3시간이 안 남았으면 누른 뒤 3시간 */
 export function seedTime(c) {
   const d = new Date(c); let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 19);
@@ -247,22 +252,23 @@ export function seedTime(c) {
   return t - c < H3 ? c + H3 : t;
 }
 const yesOf = (m, n) => { const v = m && typeof m === 'object' ? Number(m[n]) : NaN; return Number.isFinite(v) && v > 0 ? v : null; };
-export function plantCycle({ meDone = [], themDone = [], meYes = {}, themYes = {}, now = Date.now(), dk = dayKey }) {
+export function plantCycle({ meDone = [], themDone = [], meYes = {}, themYes = {}, kinds = {}, now = Date.now(), dk = dayKey }) {
+  const kindOf = (n) => (n === 1 ? 'daisy' : (kinds && PLANT_KINDS[kinds[n]] ? kinds[n] : null));
   const a = new Set(Array.isArray(meDone) ? meDone : []), both = [...new Set((Array.isArray(themDone) ? themDone : []).filter((x) => a.has(x) && /^\d{4}-\d{2}-\d{2}$/.test(x)))].sort();
   const grown = []; let n = 1, start = null, seedAt = null, consentAt = null;
   for (;;) {
-    const inGen = both.filter((d) => !start || d >= start), bloom = inGen[PLANT_BLOOM - 1] || null;
+    const inGen = both.filter((d) => !start || d >= start), bloom = inGen[kindDays(kindOf(n)) - 1] || null;
     const ym = yesOf(meYes, n), yt = yesOf(themYes, n);
     if (!bloom || !ym || !yt || n > 500) break;
     const c = Math.max(ym, yt), s = seedTime(c), next = dk(s);
-    grown.push({ n, from: inGen[0], to: dk(c), bloom, days: inGen.filter((d) => d < next).length });
+    grown.push({ n, kind: kindOf(n) || 'daisy', from: inGen[0], to: dk(c), bloom, days: inGen.filter((d) => d < next).length });
     start = next; seedAt = s; consentAt = c; n += 1;
   }
   const fetching = !!seedAt && now < seedAt;
-  const days = fetching ? [] : both.filter((d) => !start || d >= start), age = days.length, stage = plantStage(age);
+  const kind = kindOf(n), total = kindDays(kind), days = fetching ? [] : both.filter((d) => !start || d >= start), age = days.length, stage = plantStage(age, total);
   const ref = days.length ? days[days.length - 1] : start;
   const wilting = !fetching && stage < 4 && !!ref && ref < dk(now - 2 * DAY_MS);
-  return { n, start, age, stage, both, grown, fetching, seedAt, consentAt, wilting, bloomed: stage === 4,
+  return { n, kind, total, start, age, stage, both, grown, fetching, seedAt, consentAt, wilting, bloomed: stage === 4,
     yes: { me: stage === 4 ? yesOf(meYes, n) : null, them: stage === 4 ? yesOf(themYes, n) : null } };
 }
 

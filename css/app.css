@@ -1387,7 +1387,6 @@ html[data-theme="ops-excel"] .pl-term { border-radius: 0; }
 .pl-ask::before { content: ''; position: absolute; inset: 1px; z-index: -1; background: var(--panel); clip-path: var(--cut); }
 .pl-ask[hidden], .pl-new[hidden] { display: none; }
 .pl-ask .at { font: 600 14px/1.35 var(--sans); color: var(--hi); }
-.pl-ask .as { font-size: 12px; color: var(--mute); margin-top: 2px; }
 .pl-ask .aw { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 12px; }
 .pl-ask .aw span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .pl-ask .aw i { width: 7px; height: 7px; border: 1.5px solid currentColor; box-sizing: border-box; }
@@ -1400,17 +1399,15 @@ html[data-theme="ops-excel"] .pl-term { border-radius: 0; }
 .px.t { border-color: transparent; background: none; color: var(--sub); font-weight: 500; }
 .px.t:hover { color: var(--text); background: var(--panel2); }
 .px[disabled] { border-color: var(--line); background: none; color: var(--mute); cursor: default; }
-.pl.asking .pl-scene { width: min(100%, 260px); aspect-ratio: auto; justify-self: center; }
-.pl.asking .pl-cv { height: auto; aspect-ratio: 4 / 3; }
-.pl.asking .pl-body { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-.pl.asking .pl-stats { width: 100%; }
+.pl:is(.asking, .fetching) .pl-scene { width: min(100%, 260px); aspect-ratio: auto; justify-self: center; }
+.pl:is(.asking, .fetching) .pl-cv { height: auto; aspect-ratio: 4 / 3; }
+.pl:is(.asking, .fetching) .pl-body { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.pl:is(.asking, .fetching) .pl-stats { width: 100%; }
 /* 접어 둔 상자: 그림 오른쪽 위 작은 칩 */
 .pl-new { position: absolute; top: 6px; right: 6px; z-index: 2; padding: 2px 7px; border: 1px solid var(--line2); border-radius: 4px; background: var(--panel); color: var(--text); font: 11px var(--mono); cursor: pointer; }
 .pl-new::before { content: ''; position: absolute; inset: -10px -6px; }
 .pl-new .y { color: var(--warn); }
 /* 꽃이 핀 뒤·씨앗을 기다리는 동안: 오늘 할 일·도구는 숨기고, 씨앗 때는 쉬는 줄 */
-.pl-rest { display: none; font: 11px/1.7 var(--sans); color: var(--mute); }
-.pl.fetching .pl-rest { display: block; }
 .pl.fetching .pl-today, .pl.fetching .pl-cmd, .pl.fetching .pl-hint, .pl.bloomed .pl-today, .pl.bloomed .pl-cmd, .pl.bloomed .pl-hint { display: none; }
 /* Garden 선반: 화분을 누르면 그 꽃의 기록 */
 button.gd-pot { border: 0; background: none; color: inherit; padding: 4px 2px; border-radius: var(--r); cursor: pointer; font: inherit; }
@@ -1421,14 +1418,14 @@ html[data-theme="ops-excel"] .pl-new, html[data-theme="ops-excel"] .gd-info { bo
 /* 폰(카드가 좁을 때): 그림을 왼쪽 46%, 막대·나이를 오른쪽에 나란히 (수치 이름은 아이콘만), 오늘 할 일은 아래 한 줄씩.
    도구 줄은 프롬프트와 버튼 3개를 한 줄로, 안내 줄은 도구를 들었을 때만 */
 @container (max-width: 520px) {
-  .pl:not(.asking) .pl-body { grid-template-columns: minmax(0, 46%) minmax(0, 1fr); justify-items: stretch; align-items: start; gap: 8px 12px; }
-  .pl:not(.asking) .pl-scene { width: 100%; grid-column: 1; grid-row: 1 / span 4; }
-  .pl:not(.asking) .pl-stats { display: contents; }
-  .pl:not(.asking) .pl-stat, .pl:not(.asking) .pl-meta { grid-column: 2; }
-  .pl:not(.asking) .pl-stat { grid-template-columns: 16px minmax(0, 1fr) 34px; gap: 6px; font: 12px var(--sans); color: var(--sub); }
-  .pl:not(.asking) .pl-k .nm { display: none; }
-  .pl:not(.asking) .pl-meta { font-size: 12px; }
-  .pl:not(.asking) .pl-today { grid-column: 1 / -1; }
+  .pl:not(.asking):not(.fetching) .pl-body { grid-template-columns: minmax(0, 46%) minmax(0, 1fr); justify-items: stretch; align-items: start; gap: 8px 12px; }
+  .pl:not(.asking):not(.fetching) .pl-scene { width: 100%; grid-column: 1; grid-row: 1 / span 4; }
+  .pl:not(.asking):not(.fetching) .pl-stats { display: contents; }
+  .pl:not(.asking):not(.fetching) .pl-stat, .pl:not(.asking):not(.fetching) .pl-meta { grid-column: 2; }
+  .pl:not(.asking):not(.fetching) .pl-stat { grid-template-columns: 16px minmax(0, 1fr) 34px; gap: 6px; font: 12px var(--sans); color: var(--sub); }
+  .pl:not(.asking):not(.fetching) .pl-k .nm { display: none; }
+  .pl:not(.asking):not(.fetching) .pl-meta { font-size: 12px; }
+  .pl:not(.asking):not(.fetching) .pl-today { grid-column: 1 / -1; }
   .pl-cmd { flex-wrap: nowrap; }
   .pl-cmd .ps { flex: none; margin: 0 2px 0 0; }
   .pl-cmd .op { flex: 1 1 0; min-width: 0; }
@@ -1450,7 +1447,7 @@ html[data-theme="ops-excel"] .tn-note { border-radius: 2px; }
 @media (max-width: 759px) { .px { height: 40px; } }   /* 폰: 엄지로 누르기 쉽게 */
 .pl-next .lb, .pl-next .lf { white-space: nowrap; }
 .pl-new { white-space: nowrap; font-size: 10.5px; }
-@container (max-width: 520px) { .pl:not(.asking) .pl-m1 { display: block; } .pl:not(.asking) .pl-m1 .ico { vertical-align: -2px; margin-right: 6px; } }
+@container (max-width: 520px) { .pl:not(.asking):not(.fetching) .pl-m1 { display: block; } .pl:not(.asking):not(.fetching) .pl-m1 .ico { vertical-align: -2px; margin-right: 6px; } }
 .pl-next { grid-template-columns: auto minmax(0, 1fr) auto; } .pl-nbar { min-width: 0; }   /* 좁은 폰(320px)에서 씨앗 ETA 줄이 카드 밖으로 1~6px 밀리던 것 */
 /* 다 키운 화분(Garden)의 꽃 옆 작은 도트 별 */
 .gd-pot { position: relative; }
@@ -1493,3 +1490,26 @@ html[data-theme="ops-excel"] .eta-ban { border-radius: 2px; }
 .eta-alt .btn.on { border-color: var(--sun); color: var(--sun); }
 .eta-ans { display: flex; flex-direction: column; min-width: 0; }
 .eta-whyt { font-size: 13px; color: var(--sub); overflow-wrap: anywhere; }
+/* 돌본 기록: 게임 채팅창처럼 (고딕) */
+.pl-log { font: 13px/1.6 var(--sans); }
+.pl-log .pc-ln { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.pl-log .pc-ln .t { flex: none; width: 36px; font-size: 11.5px; color: var(--mute); }
+.pl-log .pc-ln b { flex: none; font-weight: 600; } .pl-log .pc-ln b.u0 { color: var(--accent); } .pl-log .pc-ln b.u1 { color: var(--warn); }
+.pl-log .pc-ln .m { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.pl-log .pc-ln .g { margin-left: auto; flex: none; font-weight: 600; color: var(--ok); }
+.pl-log .pc-ln.sys { color: var(--ok); font-size: 12.5px; }
+.pl-log .pl-empty { font: 13px var(--sans); color: var(--mute); }
+.pl.fetching .pl-meta { display: none; }   /* 씨앗 진행은 그림 안에 */
+/* Today off: 디지털 시계 숫자 (꺼진 막대는 옅게, 켜진 막대는 주황 + 은은한 빛) */
+.seg { height: 30px; width: auto; flex: none; overflow: visible; }
+.seg.sm { height: 18px; }
+.seg .on { fill: var(--sun); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--sun) 45%, transparent)); }
+.seg .off { fill: var(--sun); opacity: .1; }
+.eta-ln { align-items: flex-start; }
+.eta-ln .k { padding-top: 4px; }
+.eta-ans { gap: 2px; }
+.eta-tag { align-self: flex-start; padding: 1px 8px; border-radius: 4px; font: 600 12.5px var(--sans); }
+.eta-tag.late { color: var(--accent); background: var(--accent-bg); }
+.eta-tag.uns { color: var(--sub); background: var(--panel2); }
+.eta-whyt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
+.eta-set { align-self: center; }
