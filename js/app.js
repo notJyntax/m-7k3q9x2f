@@ -751,6 +751,8 @@ function renderMood() {
     g.append(h('div', { class: 'mini-mood' },
       moodChip(me, { name: '0', me: true, title: 'Set my status', onClick: openMood, react: onMe }),
       moodChip(they, { name: '1', me: false, isNew, title: 'Partner status', onClick: openTheirMood, react: reactOn(roleName(), they.ts) })));
+    const eo = etaOf(otherRole()), off = eo.off, mt = !moodHas(they) && off ? g.querySelector('.mini-mood .mchip.they .mt') : null;   // 상대 상태가 비어 있으면 그 자리에 오늘 퇴근
+    if (mt) { mt.textContent = (off === 'late' ? 'late' : off === 'unsure' ? 'not sure' : 'off ' + off) + (eo.why && (off === 'late' || off === 'unsure') ? ' · ' + eo.why : ''); mt.classList.add('eta-off'); }
     return;
   }
   box.hidden = false;
@@ -824,7 +826,7 @@ function renderView() {
     const banners = [];
     if (S.updateReady) banners.push(h('div', { class: 'banner warn upd' }, h('span', { text: '앱이 업데이트됐어요. 새로고침해 주세요.' }), btn('Refresh', doRefresh, 'small primary')));   // 열려 있던 앱에 새 버전을 알린다
     if (isWriter() && S.tab !== 'inbox' && pendingCheckin()) banners.push(h('div', { class: 'banner warn' }, h('span', { text: '상대가 무슨 일 있는지 물어봤어요.' }), btn('Reply', () => openCheckinReply(pendingCheckin()), 'small primary')));
-    if (S.canWrite) banners.push(...tentNotices());
+    if (S.canWrite) { banners.push(...tentNotices()); const eb = etaAskBanner(); if (eb) banners.push(eb); }
     if (!S.canWrite) banners.push(h('div', { class: 'banner warn', text: '읽기 전용이에요. 쓰려면 소유자가 "편집 가능(Contributor)"으로 초대해야 해요.' }));
     if (clUnread().length) banners.push(h('div', { class: 'banner' }, h('span', { text: `What's new · ${clUnread().length}\u00a0update${clUnread().length === 1 ? '' : 's'}` }), h('span', { class: 'row' }, btn('See', seeUpdates, 'small'), btn('Confirm all', () => clConfirm(CHANGELOG.map((e) => e.id)), 'small'))));
     if (S.sandbox) banners.push(h('div', { class: 'sbchip', title: '이 기기에만 저장되고 상대에게 전달되지 않아요' }, h('span', { text: 'Sandbox · saved on this device only' }), btn('Exit', () => boot(), 'small quiet')));
@@ -1202,10 +1204,49 @@ function gardenShelf() {
     open ? h('div', { class: 'gd-info' }, h('b', { text: `daisy #${open.n}` }),
       h('span', { text: `${fmtMD(open.from)} ~ ${fmtMD(open.to)}` }), h('span', { text: `bloom ${fmtMD(open.bloom)}` }), h('span', { text: `${open.days} days together` })) : null);
 }
+// ── 오늘 퇴근 시간 (024): 각자 자기 문서 eta_역할 = { day, askAt, off: 'HH:MM'|'late'|'unsure', offAt }. day 가 오늘(새벽 4시 경계)이 아니면 빈 것 ──
+const ETA_HOUR = 3600e3;
+const etaOf = (role) => { const d = sd('eta_' + role); return d.day === dayKey() ? d : {}; };
+const etaSave = (patch) => S.store.set('shared', 'eta_' + roleName(), { ...etaOf(roleName()), day: dayKey(), ...patch });
+const etaText = (v) => (v === 'late' ? 'Working late' : v === 'unsure' ? 'Not sure yet' : v || '');
+const etaIcon = () => { const t = document.createElement('template'); t.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>'; return t.content.firstChild; };   // 고정 문자열
+// 답하기: 시간 직접 입력 + Send. Working late / Not sure 를 누르면 아래에 짧은 사유 칸(60자)이 열리고 Send
+function etaPicker(onSend, init) {
+  const time = h('input', { type: 'time', class: 'eta-time', value: /^\d\d:\d\d$/.test(init?.off || '') ? init.off : '18:00', 'aria-label': '퇴근 시간' });
+  const why = h('input', { type: 'text', class: 'eta-why', maxLength: 60, placeholder: '무슨 일이 있어요?', value: init?.why || '' });
+  let kind = null;
+  const whyRow = h('div', { class: 'eta-whyrow', hidden: true }, why, btn('Send', act(() => onSend(kind, why.value.trim().slice(0, 60))), 'small eta-go'));
+  const pick = (k) => () => { kind = k; whyRow.hidden = false; alt.forEach((b) => b.classList.toggle('on', b.dataset.k === k)); why.focus(); };
+  const alt = [['late', 'Working late'], ['unsure', 'Not sure']].map(([k, l]) => Object.assign(btn(l, pick(k), 'small eta-k'), { 'data-k': k }));
+  alt.forEach((b, i) => { b.dataset.k = i ? 'unsure' : 'late'; });
+  return h('div', { class: 'eta-pick' }, h('div', { class: 'eta-trow' }, time, btn('Send', act(() => { if (/^\d\d:\d\d$/.test(time.value)) onSend(time.value.slice(0, 5), ''); }), 'small eta-go')),
+    h('div', { class: 'eta-alt' }, alt), whyRow);
+}
+const etaAnswer = (v, why = '') => etaSave({ off: v, why: v === 'late' || v === 'unsure' ? why : '', offAt: Date.now() }).then(() => { toast(v === 'late' ? 'Sent · working late' : v === 'unsure' ? 'Sent · not sure' : `Sent · off ${v}`); renderView(); });
+// 상대가 오늘 물었는데 내가 그 뒤로 답하지 않았으면: 맨 위 안내 칸 (체크인과 같은 자리)
+function etaAskBanner() {
+  const them = etaOf(otherRole()), mine = etaOf(roleName());
+  if (!them.askAt || (mine.offAt && mine.offAt >= them.askAt)) return null;
+  return h('div', { class: 'eta-ban', role: 'status' }, h('p', {}, etaIcon(), 'partner 가 퇴근 시간을 물어봤어요'), etaPicker(etaAnswer, mine));
+}
+// Today off 카드 (Dashboard·Overview 맨 위)
+function etaCard() {
+  const them = etaOf(otherRole()), mine = etaOf(roleName()), now = Date.now();
+  const nextAsk = (mine.askAt || 0) + ETA_HOUR, canAsk = S.canWrite && now >= nextAsk;
+  const tv = them.off ? h('span', { class: 'eta-ans' }, h('span', { class: 'eta-val ' + (them.off === 'late' ? 'late' : them.off === 'unsure' ? 'uns' : 'time'), text: etaText(them.off) }), them.why && /late|unsure/.test(them.off) ? h('span', { class: 'eta-whyt', text: them.why }) : null)
+    : h('span', { class: 'eta-none', text: mine.askAt ? `물어봤어요 · ${hm(mine.askAt)}` : '아직 몰라요' });
+  const ask = !them.off || them.off === 'unsure' ? (canAsk ? btn('Ask partner', act(async () => { await etaSave({ askAt: Date.now() }); toast('Asked'); renderView(); }), 'small eta-go')
+    : S.canWrite ? h('button', { type: 'button', class: 'btn small eta-wait', disabled: true }, `Ask again · ${hm(nextAsk)}`) : null) : null;
+  const meRow = h('div', { class: 'eta-ln' }, h('span', { class: 'k', text: 'me' }), mine.off ? h('span', { class: 'eta-me', text: etaText(mine.off) + (mine.why && /late|unsure/.test(mine.off) ? ' · ' + mine.why : '') }) : h('span', { class: 'eta-none', text: '–' }),
+    S.canWrite ? h('button', { type: 'button', class: 'eta-set', on: { click: () => { const close = modal({ title: '오늘 퇴근', body: etaPicker((v, w) => etaAnswer(v, w).then(() => close()), mine), actions: [], x: true }); } } }, mine.off ? 'Change' : 'Set') : null);
+  return h('section', { class: 'card eta-card span-all' }, h('h3', { class: 'h-ic' }, etaIcon(), 'Today off'),
+    h('div', { class: 'eta-ln' }, h('span', { class: 'k', text: 'partner' }), tv, them.offAt ? h('small', { text: `${hm(them.offAt)} 답함` }) : null), meRow,
+    ask ? h('div', { class: 'eta-acts' }, ask) : null);
+}
 function viewDash() {
   const m = metrics(), logs = todayLogs(), last = logs.length ? Math.max(...logs.map((l) => l.ts)) : 0;
   // PC: 왼쪽 = 상태 · 지표 · 주간 보고 · 보관함, 오른쪽 340px = 식물(고정). 폰: 지금처럼 위에서 아래로
-  return h('div', { class: 'db' }, h('div', { class: 'db-side' }, gardenCard(), gardenShelf()),
+  return h('div', { class: 'db' }, h('div', { class: 'db-side' }, etaCard(), gardenCard(), gardenShelf()),
     h('div', { class: 'db-main' }, statusBlock(m, last ? `${logs.length} event${logs.length === 1 ? '' : 's'} today · last ${agoEn(last)}` : 'no events yet today'), reportCard(), viewArchive()));
 }
 
@@ -1935,7 +1976,7 @@ function openCheckinReply(ck) {
 function viewOverview() {
   const st = statusToday();
   const alerts = rows('alerts').filter((a) => !a.ackAt).sort((a, b) => b.ts - a.ts);
-  return h('div', { class: 'db' }, h('div', { class: 'db-side' }, gardenCard(), gardenShelf()), h('div', { class: 'db-main' },
+  return h('div', { class: 'db' }, h('div', { class: 'db-side' }, etaCard(), gardenCard(), gardenShelf()), h('div', { class: 'db-main' },
     st.level ? h('div', { class: 'dbc' }, statusBlock(st, 'updated ' + (st.ts ? mdhm(st.ts) : '–'), st.dnd ? badge('Do not disturb', 'warn') : null)) : card('Service status', note('아직 신호가 없어요.')),
     checkinCardL(st), updatesCard(), reportCard(),
     alerts.length ? card('Needs attention', alerts.map((a) => h('div', { class: 'item care-item' }, h('b', { text: '안부 확인 신호' }), h('span', { class: 'sub', text: mdhm(a.ts) }), note('내용은 전달되지 않아요. 가볍게 안부를 물어봐 주세요.'), btn('Got it', act(() => S.store.patch('alerts', a.id, { ackAt: Date.now() })), 'small primary')))) : null, updateHistoryCard()));
