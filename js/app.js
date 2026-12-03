@@ -172,9 +172,10 @@ function menuFor(b, items) {
     const was = document.getElementById('more-menu'), same = was && was._owner === b; closeMenu(); if (same) return;
     const m = h('div', { id: 'more-menu', class: 'more-menu', role: 'menu' }, items.map((it) => h('button', { type: 'button', role: 'menuitem', class: 'mi' + (it.danger ? ' danger' : '') + (it.sub ? ' two' : ''), on: { click: (ev) => { ev.stopPropagation(); closeMenu(); it.fn(); } } }, icon(it.icon), it.sub ? h('span', {}, h('span', { text: it.label }), h('small', { text: it.sub })) : h('span', { text: it.label }))));
     m._owner = b; document.body.append(m);
-    const r = b.getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth;
+    const r = b.getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth, up = r.bottom + 4 + mh > innerHeight - 8;
     m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.right - mw)) + 'px';
-    m.style.top = (r.bottom + 4 + mh > innerHeight - 8 ? Math.max(8, r.top - mh - 4) : r.bottom + 4) + 'px';
+    m.style.top = (up ? Math.max(8, r.top - mh - 4) : r.bottom + 4) + 'px';
+    if (moOk()) { m.style.transformOrigin = `${Math.min(mw, Math.max(0, r.left + r.width / 2 - parseFloat(m.style.left)))}px ${up ? '100%' : '0'}`; m.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: MO_EASE }); }   // 메뉴는 누른 버튼에서 자라난다
     m.querySelector('.mi')?.focus();
   });
   return b;
@@ -269,13 +270,62 @@ function toast(msg) {
   const t = $('#toast'); if (!t) return;
   t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200);
 }
+// ── 이어지는 움직임 (2026-12): 누른 것이 다음 상태로 이어지게. FLIP(처음 자리 → 마지막 자리)으로, 0.24초 한 가지 곡선, 튕김 없음. 움직임 줄이기면 바로 바뀜 ──
+const MO_MS = 240, MO_EASE = 'cubic-bezier(.2,.8,.2,1)';
+let moTap = { el: null, t: 0 };
+document.addEventListener('click', (e) => { moTap = { el: e.target.closest?.('button, [role=button], a, label, .cd, .cp-day, .ev') || null, t: performance.now() }; }, true);
+const moRecent = (ms = 700) => performance.now() - moTap.t < ms;
+const moOk = () => !reduceFx() && !document.hidden && typeof Element.prototype.animate === 'function';
+// 화면을 다시 그리는 동안: 같은 열쇠(카드 제목·줄 id·켜진 전환 버튼)를 가진 것은 옛 자리에서 새 자리로 미끄러지고, 새로 생긴 것은 살짝 떠오른다
+function moKeys(root) {
+  const out = new Map(), seen = new Map();
+  const add = (k, el) => { const n = (seen.get(k) || 0) + 1; seen.set(k, n); out.set(n > 1 ? k + '#' + n : k, el); };
+  root.querySelectorAll('.card, section.card').forEach((el) => { const t = el.querySelector('h3')?.textContent?.trim(); if (t) add('c:' + t, el); });
+  root.querySelectorAll('[data-eid],[data-lid],[data-pid],[data-cid],[data-aid],[data-k]').forEach((el) => add('r:' + (el.dataset.eid || el.dataset.lid || el.dataset.pid || el.dataset.cid || el.dataset.aid || el.dataset.k), el));
+  root.querySelectorAll('.vseg').forEach((g, i) => { const on = g.querySelector('.vseg-b.on'); if (on) add('seg:' + i, on); });
+  root.querySelectorAll('.tab.on').forEach((el) => add('tab', el));
+  root.querySelectorAll('.tn-note, .eta-ban, .banner').forEach((el, i) => add('b:' + (el.className.split(' ')[0]) + i, el));
+  return out;
+}
+function moFlip(root, fn) {
+  if (!root || !moOk() || !moRecent()) { fn(); return; }
+  const vh = innerHeight, before = new Map();
+  for (const [k, el] of moKeys(root)) { const r = el.getBoundingClientRect(); if (r.bottom > -40 && r.top < vh + 40) before.set(k, r); }
+  fn();
+  let n = 0;
+  for (const [k, el] of moKeys(root)) {
+    if (n > 40) break;
+    const r = el.getBoundingClientRect(); if (r.bottom < -40 || r.top > vh + 40) continue;
+    const o = before.get(k);
+    if (o) {
+      const dx = o.left - r.left, dy = o.top - r.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      if (k.startsWith('seg:') || k === 'tab') el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: MO_MS, easing: MO_EASE });
+      else el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: MO_MS, easing: MO_EASE });
+      n++;
+    } else if (!k.startsWith('seg:') && k !== 'tab' && before.size) { el.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: MO_MS, easing: MO_EASE }); n++; }
+  }
+}
+// 창: 누른 것의 자리에서 커지고, 닫으면 그 자리로 돌아간다
+function moGrow(dlg, from, back) {
+  if (!from || !from.isConnected || !moOk()) return null;
+  const a = from.getBoundingClientRect(), b = dlg.getBoundingClientRect(); if (!a.width || !b.width) return null;
+  const k = [{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width},${a.height / b.height})`, opacity: .4, borderRadius: '8px' }, { transform: 'none', opacity: 1 }];
+  dlg.style.transformOrigin = '0 0';
+  return dlg.animate(back ? [...k].reverse() : k, { duration: back ? 200 : MO_MS, easing: MO_EASE, fill: back ? 'forwards' : 'none' });
+}
 function modal({ title, body, actions, sticky = false, x = false }) {
   const root = $('#modal-root'), prev = document.activeElement;
+  const from = moRecent(900) && moTap.el && !moTap.el.closest('#modal-root') ? moTap.el : null;   // 이 창을 연 버튼·칸
   let ov = null;
   // 닫을 때: 배경이 흐려지며 창이 내려간다(폰은 시트가 아래로). 그 사이에 새 창이 열리면 그 창은 건드리지 않는다
   const close = () => {
     if (S.modalClose === close) S.modalClose = null;
-    if (ov && ov.parentNode === root) { if (reduceFx()) root.replaceChildren(); else { ov.classList.add('out'); setTimeout(() => { if (ov.parentNode === root) ov.remove(); }, 200); } }
+    if (ov && ov.parentNode === root) {
+      const back = from && from.isConnected ? moGrow(dlg, from, true) : null;
+      if (back) { ov.classList.add('morph', 'fade'); back.onfinish = () => { if (ov.parentNode === root) ov.remove(); }; }
+      else if (reduceFx()) root.replaceChildren(); else { ov.classList.add('out'); setTimeout(() => { if (ov.parentNode === root) ov.remove(); }, 200); }
+    }
     if (prev && document.contains(prev) && prev.focus) prev.focus({ preventScroll: true });
   };
   const tid = 'dlg-t-' + uid();
@@ -292,6 +342,7 @@ function modal({ title, body, actions, sticky = false, x = false }) {
   });
   ov = h('div', { class: 'overlay', on: { click: (e) => { if (e.target === e.currentTarget && !sticky) close(); } } }, dlg);
   root.replaceChildren(ov);
+  if (moGrow(dlg, from, false)) ov.classList.add('morph');   // 누른 자리에서 커질 때는 원래의 떠오르는 움직임을 끈다 (두 번 움직이지 않게)
   S.modalClose = sticky ? null : close;
   setTimeout(() => { if (!dlg.contains(document.activeElement)) ([...dlg.querySelectorAll('input:not([type=hidden]), textarea')].find((x) => x.offsetParent !== null) || dlg).focus({ preventScroll: true }); }, 0);
   return close;
@@ -704,7 +755,8 @@ function renderChrome() {
     const r = e.currentTarget.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
     m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.right - mw)) + 'px'; m.style.top = Math.max(8, r.top - mh - 6) + 'px';
   } } }, icon(curHidden ? TAB_ICON[S.tab] || 'more' : 'more'), h('span', { class: 'tl', text: curHidden ? curLabel : 'More' }), restN ? h('span', { class: 'cnt', text: restN }) : null) : null;
-  tabs.replaceChildren(...tabList.map(tabBtn), ...(moreTab ? [moreTab] : []));
+  const fillTabs = () => tabs.replaceChildren(...tabList.map(tabBtn), ...(moreTab ? [moreTab] : []));
+  if (innerWidth >= 760) moFlip(tabs, fillTabs); else fillTabs();   // PC 사이드바: 켜진 탭 바탕이 옛 자리에서 미끄러져 온다
   dock.hidden = !(S.ready && wr && S.tab === 'console' && S.canWrite);
   renderMood();
   if (S.notifOpen) { if (isPC()) renderNotif(); else closeNotif(); }
@@ -835,7 +887,9 @@ function renderView() {
     const V = isWriter() ? VW : VL;
     node = h('div', { class: 'page' }, banners, (V[S.tab] || V[Object.keys(V)[0]])());
   }
-  view.replaceChildren(node);
+  const sameTab = view.dataset.tab === S.tab;
+  if (sameTab) moFlip(view, () => view.replaceChildren(node));
+  else { view.replaceChildren(node); if (moOk() && moRecent()) node.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: MO_EASE }); }   // 탭이 바뀌면 새 화면이 살짝 떠오른다
   S.staggered = false;
   if (S.ready && !S.gate && !(S.seenFx ||= new Set()).has(S.tab)) { S.seenFx.add(S.tab); S.staggered = true; stagger(node); }
   view.dataset.tab = S.tab; restoreDrafts(view, drafts);
