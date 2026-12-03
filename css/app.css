@@ -1516,3 +1516,17 @@ html[data-theme="ops-excel"] .eta-ban { border-radius: 2px; }
 /* 이어지는 움직임: 누른 자리에서 커지는 창은 원래의 떠오르는 움직임을 끈다 */
 .overlay.morph, .overlay.morph .dialog { animation: none; }
 .overlay.morph.fade { transition: opacity .2s; opacity: 0; }
+/* 빈 화면 버튼은 줄 오른쪽 */
+.empty.has-act { display: flex; align-items: center; gap: 8px; }
+.empty.has-act > .btn { margin-left: auto; }
+/* 테마 고르기도 전환 버튼 */
+.vseg.theme-seg { flex-wrap: wrap; }
+.theme-seg .vseg-b { flex: 1 1 0; justify-content: center; }
+.theme-seg .sw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+/* 토스트: 아이콘 + 짧은 말, 카드 같은 모양 */
+.toast { background: var(--panel); color: var(--text); border: 1px solid var(--line2); border-radius: 10px; gap: 8px; }
+.toast .ico { width: 16px; height: 16px; color: var(--ok); flex: none; }
+html[data-theme="ops-excel"] .toast { background: #fff; color: #1c2330; border-radius: 2px; }
+/* 누르기·켜기·접기 움직임 속도 하나로 (0.18초, 같은 곡선) */
+.btn, .tab, .vseg-b, .catb, .chip, .op, .cl-status, .switch input, .switch input::after, .mchip, .cd, .cp-day, .fold-h, .eta-chip { transition-duration: .18s; transition-timing-function: cubic-bezier(.2,.8,.2,1); }
+.toast .toast-act { color: var(--accent); }

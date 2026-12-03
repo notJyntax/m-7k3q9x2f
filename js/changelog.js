@@ -2,6 +2,12 @@
 // items: [종류, 내용] — 종류는 new(새 기능) · change(바뀐 것) · fix(고친 것). 내용은 명사형으로 짧게, 요점만.
 export const CL_TAGS = ['new', 'change', 'fix'];
 export const CHANGELOG = [
+  { id: '2026-12-03-b', date: '12/3', title: '작은 다듬기 4가지', items: [
+    ['change', '빈 화면: 설명 대신 상태 한마디 + 버튼 하나'],
+    ['change', '테마 고르기를 Wins/Log 와 같은 전환 버튼으로'],
+    ['change', '알림 토스트: 체크 아이콘 + 짧은 말'],
+    ['change', '누르기·켜기·접기 움직임 속도를 하나로'],
+  ] },
   { id: '2026-12-03-a', date: '12/3', title: '이어지는 움직임', items: [
     ['change', '창이 누른 자리에서 커지고, 닫으면 그 자리로 돌아감'],
     ['change', '⋯ 메뉴가 누른 버튼에서 자라남'],

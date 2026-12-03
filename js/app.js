@@ -195,7 +195,7 @@ function onEnter(el, fn, { shift = false } = {}) {
   });
   el.addEventListener('compositionend', () => { endedAt = performance.now(); if (pend) { pend = false; setTimeout(fn, 0); } });
 }
-const empty = (t) => h('p', { class: 'empty' }, icon('note'), h('span', { text: t }));
+const empty = (t, action) => h('p', { class: 'empty' + (action ? ' has-act' : '') }, icon('note'), h('span', { text: t }), action || null);   // 빈 화면: 상태 한마디 + (있으면) 할 수 있는 버튼 하나
 const note = (t) => h('p', { class: 'note', text: t });
 const MH_ICON = { CPU: 'cpu', CACHE: 'layers', DISK: 'disk' };   // 막대 이름 앞 작은 아이콘
 const mhName = (name) => h('b', {}, MH_ICON[name] ? icon(MH_ICON[name]) : null, name);
@@ -268,7 +268,7 @@ function stagger(node) {
 let toastT;
 function toast(msg) {
   const t = $('#toast'); if (!t) return;
-  t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200);
+  t.replaceChildren(icon('check'), h('span', { text: msg })); t.hidden = false;   // 아이콘 + 짧은 말 clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200);
 }
 // ── 이어지는 움직임 (2026-12): 누른 것이 다음 상태로 이어지게. FLIP(처음 자리 → 마지막 자리)으로, 0.24초 한 가지 곡선, 튕김 없음. 움직임 줄이기면 바로 바뀜 ──
 const MO_MS = 240, MO_EASE = 'cubic-bezier(.2,.8,.2,1)';
@@ -1981,7 +1981,7 @@ function openInstall() {
 function themeCard() {
   const cur = lsGet('svcmon.theme', DEFAULT_THEME);
   const pick = (id) => () => { lsSet('svcmon.theme', id); applyTheme(id); renderView(); };
-  const row = (list) => h('div', { class: 'row theme-row' }, list.map(([id, label]) => btn([h('span', { class: 'sw', style: `background:${SWATCH[id]}` }), label], pick(id), 'small' + (cur === id ? ' primary' : ''))));
+  const row = (list) => h('div', { class: 'vseg theme-seg', role: 'group', 'aria-label': 'Theme' }, list.map(([id, label]) => h('button', { type: 'button', class: 'vseg-b' + (cur === id ? ' on' : ''), 'aria-pressed': String(cur === id), on: { click: pick(id) } }, h('span', { class: 'sw', style: `background:${SWATCH[id]}` }), label)));   // 다른 고르기 버튼(Wins/Log)과 같은 전환 버튼
   return card('Theme', row(THEMES), note('Excel 은 스프레드시트처럼 보이는 위장용이에요. Auto 는 기기의 라이트·다크 설정을 따라요. 이 기기에만 저장돼요.'));
 }
 function modeCard() {
@@ -2250,7 +2250,7 @@ function winsView(st) {
   return [
     h('section', { class: 'card span-all' }, cardTitle('Wins'),
       h('div', { class: 'row win-cmp' }, box, btn('Post', post, 'primary'))),
-    h('section', { class: 'card span-all w-list' }, all.length ? all.map((p) => winRow(p, st)) : empty('No wins yet · add one good thing from today')),
+    h('section', { class: 'card span-all w-list' }, all.length ? all.map((p) => winRow(p, st)) : empty('No wins yet', btn('Post a win', () => $('#win-text')?.focus(), 'small'))),
   ];
 }
 function sysSeg(st, nLog, nWin) {
@@ -2271,7 +2271,7 @@ function viewSyslog() {
   const listBox = h('div', { class: 'sl-list' }, listRows());
   const chips = FILTERS.map(([f, label, n]) => h('button', { type: 'button', class: 'schip' + (st.filter === f ? ' on' : ''), on: { click: () => { st.filter = f; renderView(); } } }, label, h('i', { text: n() })));
   const wide = sysWide(), sel = wide ? all.find((p) => st.open.has(p.id)) : null;
-  const detail = !wide ? null : h('section', { class: 'card sl-detail' }, sel ? sysDetail(sel, kept.has(sel.id)) : [cardTitle('Entry'), empty('목록에서 글을 누르면 여기에 열려요')]);
+  const detail = !wide ? null : h('section', { class: 'card sl-detail' }, sel ? sysDetail(sel, kept.has(sel.id)) : [cardTitle('Entry'), empty('Nothing open')]);
   const seg = sysSeg(st, all.length, wins().length);
   if (st.view === 'wins') return h('div', { class: 'grid' }, seg, ...winsView(st));
   return h('div', { class: 'grid' + (wide ? ' sl-split' : '') }, seg, h('section', { class: 'card syslog' },
