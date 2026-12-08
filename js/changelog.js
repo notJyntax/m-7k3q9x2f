@@ -2,6 +2,9 @@
 // items: [종류, 내용] — 종류는 new(새 기능) · change(바뀐 것) · fix(고친 것). 내용은 명사형으로 짧게, 요점만.
 export const CL_TAGS = ['new', 'change', 'fix'];
 export const CHANGELOG = [
+  { id: '2026-12-08-b', date: '12/8', title: '휴일출근 일정', items: [
+    ['new', 'Plan 일정 종류에 휴일출근 추가'],
+  ] },
   { id: '2026-12-08-a', date: '12/8', title: '폰에서 안 눌리던 문제', items: [
     ['fix', '창을 닫은 뒤 화면·고양이가 안 눌리던 문제'],
     ['fix', '창이 닫힐 때 움직임 없이 바로 사라짐'],
