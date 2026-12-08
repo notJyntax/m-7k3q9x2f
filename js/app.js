@@ -1291,7 +1291,7 @@ function segClock(t, cls = '') {
   if (!/^\d\d:\d\d$/.test(t || '')) return null;
   const digit = (n, x) => Object.keys(SEG).map((k) => `<path transform="translate(${x} 0)" d="${SEG[k]}" class="${SEG_ON[n].includes(k) ? 'on' : 'off'}"/>`).join('');
   const [a, b, , c, d] = t.split('').map((ch) => (ch === ':' ? -1 : +ch));
-  const w = `<svg class="seg ${cls}" viewBox="0 0 66 25" role="img" aria-label="${t}">${digit(a, 0)}${digit(b, 14)}<rect class="on" x="29.5" y="7" width="2.5" height="2.5"/><rect class="on" x="29.5" y="15.5" width="2.5" height="2.5"/>${digit(c, 36)}${digit(d, 50)}</svg>`;
+  const w = `<svg class="seg ${cls}" viewBox="0 0 66 25" role="img" aria-label="${t}">${digit(a, 0)}${digit(b, 14)}<rect class="on col" x="29.5" y="7" width="2.5" height="2.5"/><rect class="on col" x="29.5" y="15.5" width="2.5" height="2.5"/>${digit(c, 36)}${digit(d, 50)}</svg>`;
   const tpl = document.createElement('template'); tpl.innerHTML = w; return tpl.content.firstChild;   // 숫자는 위에서 HH:MM 으로 확인한 것만
 }
 // 답 한 칸: 시간이면 디지털 시계, 야근·모르겠어면 작은 태그 + 아래 줄에 사유
@@ -1305,11 +1305,14 @@ function etaCard() {
     : h('span', { class: 'eta-none', text: mine.askAt ? `물어봤어요 · ${hm(mine.askAt)}` : '아직 몰라요' });
   const ask = !them.off || them.off === 'unsure' ? (canAsk ? btn('Ask partner', act(async () => { await etaSave({ askAt: Date.now() }); toast('Asked'); renderView(); }), 'small eta-go')
     : S.canWrite ? h('button', { type: 'button', class: 'btn small eta-wait', disabled: true }, `Ask again · ${hm(nextAsk)}`) : null) : null;
-  const meRow = h('div', { class: 'eta-ln' }, h('span', { class: 'k', text: 'me' }), mine.off ? etaShow(mine, true) : h('span', { class: 'eta-none', text: '–' }),
-    S.canWrite ? h('button', { type: 'button', class: 'eta-set', on: { click: () => { const close = modal({ title: '오늘 퇴근', body: etaPicker((v, w) => etaAnswer(v, w).then(() => close()), mine), actions: [], x: true }); } } }, mine.off ? 'Change' : 'Set') : null);
-  return h('section', { class: 'card eta-card span-all' }, h('h3', { class: 'h-ic' }, etaIcon(), 'Today off'),
-    h('div', { class: 'eta-ln' }, h('span', { class: 'k', text: 'partner' }), tv), meRow,
-    ask ? h('div', { class: 'eta-acts' }, ask) : null);
+  const setB = S.canWrite ? h('button', { type: 'button', class: 'eta-set', on: { click: () => { const close = modal({ title: '오늘 퇴근', body: etaPicker((v, w) => etaAnswer(v, w).then(() => close()), mine), actions: [], x: true }); } } }, mine.off ? 'Change' : 'Set') : null;
+  const led = (on) => h('i', { class: 'eta-led' + (on ? ' on' : ''), 'aria-hidden': 'true' });
+  // 디지털 시계 기기 모양: 위 이름 줄 · 어두운 화면(두 줄) · 아래 물리 버튼
+  return h('section', { class: 'card eta-card eta-dev span-all' }, h('h3', { class: 'h-ic' }, etaIcon(), 'Today off'),
+    h('div', { class: 'eta-scr' },
+      h('div', { class: 'eta-ln' }, led(!!them.off), h('span', { class: 'k', text: 'partner' }), tv),
+      h('div', { class: 'eta-ln me' }, led(!!mine.off), h('span', { class: 'k', text: 'me' }), mine.off ? etaShow(mine, true) : h('span', { class: 'eta-none', text: '–' }))),
+    ask || setB ? h('div', { class: 'eta-acts' }, ask, setB) : null);
 }
 function viewDash() {
   const m = metrics(), logs = todayLogs(), last = logs.length ? Math.max(...logs.map((l) => l.ts)) : 0;
