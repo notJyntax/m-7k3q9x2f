@@ -288,7 +288,7 @@ function moKeys(root) {
   return out;
 }
 function moFlip(root, fn) {
-  if (!root || !moOk() || !moRecent()) { fn(); return; }
+  if (!root || !moOk() || !moRecent() || document.querySelector('#modal-root .overlay')) { fn(); return; }
   const vh = innerHeight, before = new Map();
   for (const [k, el] of moKeys(root)) { const r = el.getBoundingClientRect(); if (r.bottom > -40 && r.top < vh + 40) before.set(k, r); }
   fn();
@@ -316,7 +316,7 @@ function moGrow(dlg, from, back) {
 }
 function modal({ title, body, actions, sticky = false, x = false }) {
   const root = $('#modal-root'), prev = document.activeElement;
-  const from = moRecent(900) && moTap.el && !moTap.el.closest('#modal-root') ? moTap.el : null;   // 이 창을 연 버튼·칸
+  const from = null;   // 창은 누른 자리에서 커지는 움직임을 쓰지 않는다 (폰에서 닫힐 때 움직임이 끝나지 않으면 투명한 막이 남아 화면이 안 눌리던 문제, 2026-12-08)
   let ov = null;
   // 닫을 때: 배경이 흐려지며 창이 내려간다(폰은 시트가 아래로). 그 사이에 새 창이 열리면 그 창은 건드리지 않는다
   const close = () => {
@@ -324,7 +324,7 @@ function modal({ title, body, actions, sticky = false, x = false }) {
     if (ov && ov.parentNode === root) {
       const back = from && from.isConnected ? moGrow(dlg, from, true) : null;
       if (back) { ov.classList.add('morph', 'fade'); back.onfinish = () => { if (ov.parentNode === root) ov.remove(); }; }
-      else if (reduceFx()) root.replaceChildren(); else { ov.classList.add('out'); setTimeout(() => { if (ov.parentNode === root) ov.remove(); }, 200); }
+      else if (reduceFx()) root.replaceChildren(); else { ov.classList.add('out'); ov.style.pointerEvents = 'none'; setTimeout(() => { if (ov.parentNode === root) ov.remove(); }, 200); }   // 닫히는 동안에도 아래 화면이 바로 눌리게
     }
     if (prev && document.contains(prev) && prev.focus) prev.focus({ preventScroll: true });
   };
