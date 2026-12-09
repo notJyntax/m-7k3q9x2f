@@ -268,8 +268,10 @@ function stagger(node) {
 let toastT;
 function toast(msg) {
   const t = $('#toast'); if (!t) return;
-  t.replaceChildren(icon('check'), h('span', { text: msg })); t.hidden = false;   // 아이콘 + 짧은 말 clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200);
+  t.replaceChildren(icon('check'), h('span', { text: msg })); t.hidden = false;   // 아이콘 + 짧은 말
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200);   // 3.2초 뒤 사라짐 (주석 안에 들어가 있어 안 사라지던 문제, 2026-12-09)
 }
+document.addEventListener('click', (e) => { const t = $('#toast'); if (t && !t.hidden && t.contains(e.target) && !e.target.closest('.toast-act')) { t.hidden = true; clearTimeout(toastT); } });   // 알림을 누르면 바로 닫힘
 // ── 이어지는 움직임 (2026-12): 누른 것이 다음 상태로 이어지게. FLIP(처음 자리 → 마지막 자리)으로, 0.24초 한 가지 곡선, 튕김 없음. 움직임 줄이기면 바로 바뀜 ──
 const MO_MS = 240, MO_EASE = 'cubic-bezier(.2,.8,.2,1)';
 let moTap = { el: null, t: 0 };
